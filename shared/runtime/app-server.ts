@@ -369,6 +369,8 @@ export const appServerThreadSchema = z
     agentNickname: z.string().nullable(),
     agentRole: z.string().nullable(),
     daybreakEnabled: z.boolean().nullable(),
+    // Added by Codex 0.172.0; keep the DTO boundary strict so future drift is still caught.
+    daybreakProgramPropagationEnrolled: z.boolean().nullable().optional(),
     gitInfo: z
       .object({
         sha: z.string().nullable(),
