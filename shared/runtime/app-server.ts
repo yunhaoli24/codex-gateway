@@ -131,12 +131,17 @@ const codexErrorInfoSchema = z.union([
     "contextWindowExceeded",
     "sessionBudgetExceeded",
     "usageLimitExceeded",
+    "apiKeySpendLimitExceeded",
+    "projectSpendLimitExceeded",
+    "organizationSpendLimitExceeded",
     "rateLimitExceeded",
     "flexUnavailable",
     "serverOverloaded",
     "modelNotFound",
     "policyCapacityUnavailable",
+    "inferenceHookDenied",
     "cyberPolicy",
+    "bioPolicy",
     "misalignmentPolicyViolation",
     "tooManyDenials",
     "internalServerError",
@@ -369,6 +374,8 @@ export const appServerThreadSchema = z
     agentNickname: z.string().nullable(),
     agentRole: z.string().nullable(),
     daybreakEnabled: z.boolean().nullable(),
+    // Experimental clients can receive this field even though the public schema omits it.
+    daybreakProgramPropagationEnrolled: z.boolean().nullable().optional(),
     gitInfo: z
       .object({
         sha: z.string().nullable(),
