@@ -36,6 +36,20 @@ export async function steerTurn(
   });
 }
 
+export async function compactThread(
+  peer: RealtimePeer,
+  request: Extract<RealtimeClientMessage, { type: "thread.compact.start" }>,
+) {
+  const host = requireRecord(hostStore.getWithSecret(request.hostId), "Host not found");
+  await threadBroker.compactThread(host, request.threadId);
+  sendRealtimePeerMessage(peer, {
+    type: "thread.compact.accepted",
+    requestId: request.requestId,
+    hostId: request.hostId,
+    threadId: request.threadId,
+  });
+}
+
 export async function interruptTurn(
   peer: RealtimePeer,
   request: Extract<RealtimeClientMessage, { type: "turn.interrupt" }>,

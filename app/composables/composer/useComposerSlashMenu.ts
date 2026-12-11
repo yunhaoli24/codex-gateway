@@ -34,6 +34,12 @@ export function useComposerSlashMenu(input: {
             description: t("app.slashCommandPlanDescription"),
           },
           {
+            id: "compact" as const,
+            command: "/compact",
+            title: t("app.slashCommandCompactTitle"),
+            description: t("app.slashCommandCompactDescription"),
+          },
+          {
             id: "goal" as const,
             command: t("app.slashCommandGoal"),
             title: t("app.slashCommandGoalTitle"),

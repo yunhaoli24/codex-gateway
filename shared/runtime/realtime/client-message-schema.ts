@@ -258,6 +258,13 @@ export const realtimeClientMessageSchema: z.ZodType<RealtimeClientMessage> = z.d
       .strict(),
     z
       .object({
+        type: z.literal("thread.compact.start"),
+        ...requestIdField,
+        ...threadScopeFields,
+      })
+      .strict(),
+    z
+      .object({
         type: z.literal("turn.interrupt"),
         ...requestIdField,
         ...threadScopeFields,

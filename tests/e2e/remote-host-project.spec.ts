@@ -21,6 +21,44 @@ import {
   waitForSelectedThreadId,
 } from "./helpers/remote-codex";
 
+test("compacts conversation context from the composer slash menu", async ({
+  page,
+  remoteWorkspace,
+}) => {
+  test.setTimeout(10 * 60_000);
+  await openApp(page, { interceptRealtime: false });
+  const { project } = await remoteWorkspace.provision();
+  await remoteWorkspace.startThread(project.remotePath);
+  await sendTextTurn(page, "只回复：准备压缩上下文");
+  const sendButton = page.getByTestId("send-turn-button");
+  await expect(sendButton).toHaveAttribute("aria-label", "已完成", {
+    timeout: AGENT_OUTPUT_TIMEOUT_MS,
+  });
+
+  await page.getByPlaceholder("输入后续修改要求").fill("/compact");
+  await expect(page.getByTestId("slash-command-compact")).toContainText("压缩上下文");
+  await page.getByTestId("slash-command-compact").click();
+  await expect(page.getByPlaceholder("输入后续修改要求")).toHaveAttribute("data-value", "");
+  await expect(
+    page.getByTestId("chat-scroll-area").getByText("压缩上下文", { exact: true }),
+  ).toBeVisible({
+    timeout: AGENT_OUTPUT_TIMEOUT_MS,
+  });
+  await expect(sendButton).toHaveAttribute("aria-label", "已完成", {
+    timeout: AGENT_OUTPUT_TIMEOUT_MS,
+  });
+
+  await sendTextTurn(page, "只回复：压缩后继续对话");
+  await expect(
+    page.getByTestId("chat-scroll-area").getByText("压缩后继续对话", { exact: true }),
+  ).toBeVisible({
+    timeout: AGENT_OUTPUT_TIMEOUT_MS,
+  });
+  await expect(sendButton).toHaveAttribute("aria-label", "已完成", {
+    timeout: AGENT_OUTPUT_TIMEOUT_MS,
+  });
+});
+
 test("new threads display and inherit the remote Codex defaults", async ({
   page,
   remoteWorkspace,

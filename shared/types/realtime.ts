@@ -213,6 +213,12 @@ export type RealtimeClientMessage =
       references?: ComposerTurnOptions["references"];
     }
   | {
+      type: "thread.compact.start";
+      requestId: string;
+      hostId: number;
+      threadId: string;
+    }
+  | {
       type: "turn.interrupt";
       requestId: string;
       hostId: number;
@@ -565,6 +571,12 @@ export type RealtimeServerMessage =
       hostId: number;
       threadId: string;
       turnId?: string;
+    }
+  | {
+      type: "thread.compact.accepted";
+      requestId: string;
+      hostId: number;
+      threadId: string;
     }
   | {
       type: "turn.interrupt.accepted";

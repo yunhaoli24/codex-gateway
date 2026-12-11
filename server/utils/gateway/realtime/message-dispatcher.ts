@@ -191,6 +191,9 @@ export class RealtimeMessageDispatcher {
       .with({ type: "thread.unsubscribe" }, (value) =>
         this.dispatchEntry(peer, value, this.handlers[value.type]),
       )
+      .with({ type: "thread.compact.start" }, (value) =>
+        this.dispatchEntry(peer, value, this.handlers[value.type]),
+      )
       .with({ type: "turn.interrupt" }, (value) =>
         this.dispatchEntry(peer, value, this.handlers[value.type]),
       )
