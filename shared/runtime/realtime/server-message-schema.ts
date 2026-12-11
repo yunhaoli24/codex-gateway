@@ -702,6 +702,13 @@ export const realtimeServerMessageSchema: z.ZodType<RealtimeServerMessage> = z.d
       .strict(),
     z
       .object({
+        type: z.literal("thread.compact.accepted"),
+        ...requestIdField,
+        ...threadScopeFields,
+      })
+      .strict(),
+    z
+      .object({
         type: z.literal("turn.interrupt.accepted"),
         ...requestIdField,
         ...threadScopeFields,

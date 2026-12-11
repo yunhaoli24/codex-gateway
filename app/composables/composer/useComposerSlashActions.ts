@@ -4,8 +4,12 @@ import type { SlashMenuItem } from "./useSlashCommands";
 import type { useComposerGoalControls } from "./useComposerGoalControls";
 import { useGatewayBootstrapStore } from "@/stores/gateway-bootstrap";
 import { useGatewayComposerStore } from "@/stores/gateway-composer";
+import { useGatewayThreadTurnsStore } from "@/stores/gateway-thread-turns";
 
-type ComposerSlashCommand = Extract<SlashMenuItem["id"], "new" | "plan" | "goal" | "provider">;
+type ComposerSlashCommand = Extract<
+  SlashMenuItem["id"],
+  "new" | "plan" | "goal" | "provider" | "compact"
+>;
 type GoalMenuCommand = Extract<
   SlashMenuItem["id"],
   "goal-objective" | "goal-edit" | "goal-pause" | "goal-resume" | "goal-clear"
@@ -25,6 +29,7 @@ export function useComposerSlashActions(input: {
 }) {
   const gateway = useGatewayBootstrapStore();
   const composer = useGatewayComposerStore();
+  const turns = useGatewayThreadTurnsStore();
 
   const slashCommandActions: Record<ComposerSlashCommand, SlashCommandAction> = {
     new: async () => {
@@ -32,6 +37,12 @@ export function useComposerSlashActions(input: {
       await input.startNewThread();
     },
     plan: input.activatePlanMode,
+    compact: async () => {
+      // Consume the command before awaiting RPC so a thread switch cannot clear another
+      // thread's draft. App Server events drive compaction progress in the timeline.
+      input.text.value = "";
+      await turns.compactSelectedThread();
+    },
     provider: () => {
       input.text.value = "";
       input.openModelProviders();
@@ -51,6 +62,7 @@ export function useComposerSlashActions(input: {
   > = {
     new: () => runCommand("new", ""),
     plan: () => runCommand("plan", ""),
+    compact: () => runCommand("compact", ""),
     provider: () => runCommand("provider", ""),
     goal: (command) => {
       input.text.value = `${command.command} `;
@@ -133,12 +145,12 @@ function isGoalMenuCommand(id: SlashMenuItem["id"]): id is GoalMenuCommand {
 }
 
 function parseSlashCommand(text: string): { id: ComposerSlashCommand; args: string } | null {
-  const match = text.trim().match(/^\/(new|plan|goal|provider)(?:\s+([\s\S]*))?$/i);
+  const match = text.trim().match(/^\/(new|plan|goal|provider|compact)(?:\s+([\s\S]*))?$/i);
   if (match === null || match[1] === undefined) {
     return null;
   }
   return {
-    id: z.enum(["new", "plan", "goal", "provider"]).parse(match[1].toLowerCase()),
+    id: z.enum(["new", "plan", "goal", "provider", "compact"]).parse(match[1].toLowerCase()),
     args: match[2] ?? "",
   };
 }

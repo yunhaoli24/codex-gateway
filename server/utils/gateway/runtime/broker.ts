@@ -69,6 +69,10 @@ class ThreadBroker {
     return this.turnCommands.steerTurn(host, threadId, input);
   }
 
+  async compactThread(host: HostRecord, threadId: string) {
+    return this.turnCommands.compactThread(host, threadId);
+  }
+
   async interruptTurn(host: HostRecord, threadId: string, turnId: string) {
     return this.turnCommands.interruptTurn(host, threadId, turnId);
   }

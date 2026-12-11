@@ -109,6 +109,7 @@ export function createRealtimeServerMessageDispatcher(ctx: RealtimeServerMessage
             "turn.start.accepted",
             "turn.steer.accepted",
             "turn.interrupt.accepted",
+            "thread.compact.accepted",
             "turn.settings.updated",
             "mcp.status.snapshot",
             "mcp.event.stream.accepted",

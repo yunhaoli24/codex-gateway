@@ -26,6 +26,7 @@ import {
   writeTerminalInput,
 } from "./handlers/terminal";
 import {
+  compactThread,
   interruptTurn,
   ping,
   respondToServerRequest,
@@ -95,6 +96,7 @@ export const realtimeMessageDispatcher = new RealtimeMessageDispatcher({
   "thread.goal.set": setThreadGoal,
   "thread.goal.get": getThreadGoal,
   "thread.goal.clear": clearThreadGoal,
+  "thread.compact.start": compactThread,
   "turn.start": startTurn,
   "turn.steer": steerTurn,
   "turn.interrupt": interruptTurn,

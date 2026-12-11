@@ -95,6 +95,17 @@ export class ThreadTurnCommandService {
       });
   }
 
+  async compactThread(host: HostRecord, threadId: string) {
+    // App Server acknowledges submission and emits the compaction lifecycle through the
+    // shared thread subscription. Keep completion and history updates on that event path.
+    // Native Op::Compact replaces an active task before starting compaction, as in Codex CLI.
+    return this.registry.withScopedSubscription(host, threadId, (controller) =>
+      controller.enqueue(() =>
+        controller.client.request("thread/compact/start", { threadId }, 120_000),
+      ),
+    );
+  }
+
   async interruptTurn(host: HostRecord, threadId: string, turnId: string) {
     return this.registry.withScopedSubscription(host, threadId, (controller) =>
       controller.enqueue(() =>

@@ -136,6 +136,13 @@ export function expectTurnSteerAccepted(message: RealtimeResponseMessage) {
   return message;
 }
 
+export function expectThreadCompactAccepted(message: RealtimeResponseMessage) {
+  if (message.type !== "thread.compact.accepted") {
+    unexpectedResponse("thread.compact.accepted", message.type);
+  }
+  return message;
+}
+
 export function expectTurnInterruptAccepted(message: RealtimeResponseMessage) {
   if (message.type !== "turn.interrupt.accepted") {
     unexpectedResponse("turn.interrupt.accepted", message.type);
