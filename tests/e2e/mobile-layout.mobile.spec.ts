@@ -960,3 +960,60 @@ async function longPress(page: Page, locator: Locator) {
     clientY,
   });
 }
+
+test("filters projects from the mobile sidebar search", async ({ page }) => {
+  await openApp(page);
+  await seedGatewayThread(page, {
+    hostId: 220,
+    cwd: null,
+    host: { ...defaultGatewayHost(220), name: "Mobile Search Host" },
+    project: null,
+    threads: [],
+  });
+  await page.evaluate(() => {
+    const driver = window.__codexGatewayE2e;
+    if (!driver) throw new Error("Gateway E2E driver is unavailable");
+    const baseHost = driver.catalog.hosts[0];
+    if (!baseHost) throw new Error("Missing seeded host");
+    const now = new Date().toISOString();
+    driver.catalog.hosts = [
+      { ...baseHost, id: 220, name: "Mobile Search Host", sshHost: "mobile-search-host" },
+      { ...baseHost, id: 221, name: "Mobile Other Host", sshHost: "mobile-other-host" },
+    ];
+    driver.catalog.projects = [
+      {
+        hostId: 220,
+        name: "mobile-gateway",
+        remotePath: "/workspace/mobile-gateway",
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        hostId: 221,
+        name: "mobile-mooncake",
+        remotePath: "/data/mobile-mooncake",
+        createdAt: now,
+        updatedAt: now,
+      },
+    ];
+    driver.catalog.selectProject = async (cwd: string) => {
+      const { navigation } = driver;
+      navigation.selectedCwd = cwd;
+      navigation.selectedThreadId = null;
+    };
+  });
+
+  await page.getByTestId("mobile-sidebar-toggle").click();
+  const input = page.getByTestId("project-search-input");
+  await expect(input).toBeVisible();
+  await input.fill("moon");
+
+  await expect(page.getByTestId("project-search-result-/data/mobile-mooncake")).toBeVisible();
+  await expect(page.getByTestId("project-search-result-/workspace/mobile-gateway")).toBeHidden();
+  await page.getByTestId("project-search-result-/data/mobile-mooncake").click();
+
+  await expect(page.getByTestId("settings-toggle")).toBeHidden();
+  await page.getByTestId("mobile-sidebar-toggle").click();
+  await expect(input).toHaveValue("");
+  await expect(page.getByTestId("project-button-/data/mobile-mooncake")).toBeVisible();
+});

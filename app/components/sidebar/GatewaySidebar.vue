@@ -21,7 +21,7 @@ import HostMfaDialog from "./host-tree/HostMfaDialog.vue";
 import PinnedThreadList from "./thread-list/PinnedThreadList.vue";
 import RecentThreadList from "./thread-list/RecentThreadList.vue";
 import ThreadRenameDialog from "./thread-list/ThreadRenameDialog.vue";
-import SidebarScrollArea from "./SidebarScrollArea.vue";
+import SidebarProjectSearch from "./project-search/SidebarProjectSearch.vue";
 import { SidebarFooter } from "@codex-gateway/ui/sidebar";
 import { useSidebarTree } from "./host-tree/useSidebarTree";
 import { useThreadRename } from "./thread-list/useThreadRename";
@@ -39,6 +39,7 @@ const { t } = useI18n();
 const showSettings = ref(false);
 const showBrowserDialog = ref(false);
 const projectEditor = ref<HostRecord | null>(null);
+const projectSearch = ref("");
 const { longPressTriggered, longPressContextMenuHandlers } = useLongPressContextMenu();
 const sidebarTree = useSidebarTree(longPressTriggered);
 const threadRename = useThreadRename();
@@ -48,8 +49,10 @@ const tmuxLauncher = useTmuxMonitorLauncher();
 const { mfaDialogHostId, openMfaDialog, closeMfaDialog } = provideHostMfaDialog();
 const {
   hosts,
+  projects,
   pinnedThreads,
   selectedHostId,
+  selectedCwd,
   selectedThreadId,
   openPinnedThread,
   pinnedRuntimeStatus,
@@ -112,36 +115,40 @@ async function openHostMonitor(hostId: number) {
       @open-browser="showBrowserDialog = true"
       @open-host-monitor="workspaceActions.openHostMonitor"
     />
-    <div class="flex min-h-0 flex-1 overflow-hidden px-3 py-3">
-      <SidebarScrollArea>
-        <div class="min-w-0 max-w-full space-y-4 overflow-hidden pr-1">
-          <PinnedThreadList
-            :threads="pinnedThreads"
-            :hosts="hosts"
-            :selected-host-id="selectedHostId"
-            :selected-thread-id="selectedThreadId"
-            :long-press-handlers="longPressContextMenuHandlers"
-            :runtime-status="pinnedRuntimeStatus"
-            :completion-attention="pinnedCompletionAttention"
-            @open="openPinnedThread"
-            @unpin="navigation.setPinnedThread($event, false)"
-            @rename="threadRename.startRename"
-          />
+    <SidebarProjectSearch
+      v-model="projectSearch"
+      :hosts="hosts"
+      :projects="projects"
+      :selected-host-id="selectedHostId"
+      :selected-cwd="selectedCwd"
+      @select="sidebarTree.revealProject"
+      @add-project="openAddProject"
+    >
+      <PinnedThreadList
+        :threads="pinnedThreads"
+        :hosts="hosts"
+        :selected-host-id="selectedHostId"
+        :selected-thread-id="selectedThreadId"
+        :long-press-handlers="longPressContextMenuHandlers"
+        :runtime-status="pinnedRuntimeStatus"
+        :completion-attention="pinnedCompletionAttention"
+        @open="openPinnedThread"
+        @unpin="navigation.setPinnedThread($event, false)"
+        @rename="threadRename.startRename"
+      />
 
-          <RecentThreadList
-            :threads="recentThreads"
-            :selected-host-id="selectedHostId"
-            :selected-thread-id="selectedThreadId"
-            :long-press-handlers="longPressContextMenuHandlers"
-            @open="recentActivity.openRecentThread"
-            @pin="recentActivity.pinRecentThread"
-            @rename="threadRename.startRename"
-          />
+      <RecentThreadList
+        :threads="recentThreads"
+        :selected-host-id="selectedHostId"
+        :selected-thread-id="selectedThreadId"
+        :long-press-handlers="longPressContextMenuHandlers"
+        @open="recentActivity.openRecentThread"
+        @pin="recentActivity.pinRecentThread"
+        @rename="threadRename.startRename"
+      />
 
-          <HostTree :controller="hostTreeController" />
-        </div>
-      </SidebarScrollArea>
-    </div>
+      <HostTree :controller="hostTreeController" />
+    </SidebarProjectSearch>
 
     <SidebarFooter class="shrink-0 border-t border-hairline p-3">
       <Button
