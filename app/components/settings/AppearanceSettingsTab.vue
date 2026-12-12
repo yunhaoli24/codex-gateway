@@ -2,10 +2,14 @@
 import { LogOutIcon } from "@lucide/vue";
 import LanguageSwitcher from "@/components/common/LanguageSwitcher.vue";
 import { Button } from "@codex-gateway/ui/button";
+import { Label } from "@codex-gateway/ui/label";
+import { Switch } from "@codex-gateway/ui/switch";
 import { useAuthStore } from "@/stores/auth";
+import { useTimelinePreferencesStore } from "@/stores/timeline-preferences";
 
 const emit = defineEmits<{ close: [] }>();
 const auth = useAuthStore();
+const timelinePreferences = useTimelinePreferencesStore();
 const loggingOut = ref(false);
 
 async function logout() {
@@ -39,6 +43,18 @@ async function logout() {
         </div>
         <LanguageSwitcher />
       </div>
+    </div>
+
+    <div
+      class="flex items-center justify-between gap-4 rounded-xl border border-hairline bg-canvas-soft/70 p-4"
+    >
+      <div class="min-w-0">
+        <Label for="show-moderation-metadata">{{ $t("app.showModerationMetadata") }}</Label>
+        <p class="text-sm text-ink-secondary">
+          {{ $t("app.showModerationMetadataDescription") }}
+        </p>
+      </div>
+      <Switch id="show-moderation-metadata" v-model="timelinePreferences.showModerationMetadata" />
     </div>
 
     <div class="space-y-3 rounded-xl border border-danger/30 bg-danger/5 p-4">

@@ -3,7 +3,9 @@ import { openApp } from "./helpers/app";
 import { installRealtimeThreadSnapshotMock, seedGatewayThread } from "./helpers/gateway-store";
 import { defaultGatewayHost, defaultGatewayProject } from "./fixtures/thread-history";
 
-test("restores the collapsed desktop sidebar and toggles its project tree", async ({ page }) => {
+test("restores the desktop sidebar and keeps long labels and statuses inside the project tree", async ({
+  page,
+}) => {
   await openApp(page);
 
   const sidebarGap = page.locator('[data-slot="sidebar-gap"]');
@@ -19,42 +21,97 @@ test("restores the collapsed desktop sidebar and toggles its project tree", asyn
   await page.getByTestId("desktop-sidebar-expand").click();
   await expect.poll(() => sidebarGap.evaluate((element) => element.clientWidth)).toBeGreaterThan(0);
   await expect(page.getByTestId("desktop-sidebar-collapse")).toBeVisible();
-  // Continue in the restored sidebar: tree expansion does not need another login/setup cycle.
+  const hostId = 103;
+  const cwd = "/workspace/sidebar-layout";
+  const threadId = "long-sidebar-thread";
+  const longTitle = `Long thread ${"unbroken-segment-".repeat(18)}`;
   await seedGatewayThread(page, {
-    hostId: 101,
-    cwd: null,
-    host: { ...defaultGatewayHost(101), name: "Toggle Host" },
-    project: {
-      ...defaultGatewayProject(101, "/workspace/toggle"),
-      name: "Toggle Project",
-      remotePath: "/workspace/toggle",
+    hostId,
+    cwd,
+    threadId: null,
+    host: {
+      ...defaultGatewayHost(hostId),
+      name: `Long host ${"host-segment-".repeat(12)}`,
+      sshHost: "very-long-hostname.example.internal",
     },
-    threads: [
-      {
-        id: "toggle-thread",
-        title: "Toggle Thread",
-        pinned: false,
-        updatedAt: Date.now(),
+    project: {
+      ...defaultGatewayProject(hostId, cwd),
+      name: `Long project ${"project-segment-".repeat(12)}`,
+      remotePath: "/workspace/sidebar-layout",
+    },
+    threads: [{ id: threadId, name: longTitle, pinned: false, updatedAt: 1 }],
+  });
+  await installRealtimeThreadSnapshotMock(page, {
+    hostId,
+    snapshots: {
+      [threadId]: {
+        thread: { id: threadId, name: longTitle },
+        history: { thread: { id: threadId, turns: [] } },
+        cwd,
+        runtimeStatus: "running",
       },
-    ],
+    },
   });
-  await page.evaluate(() => {
-    const driver = window.__codexGatewayE2e;
-    if (!driver) throw new Error("Gateway E2E driver is unavailable");
-    driver.catalog.selectProject = async (cwd: string) => {
-      const { navigation } = driver;
-      navigation.selectedCwd = cwd;
-      navigation.selectedThreadId = null;
-    };
+  await page.evaluate(
+    ({ hostId, threadId }) => {
+      const driver = window.__codexGatewayE2e;
+      if (!driver) throw new Error("Gateway E2E driver is unavailable");
+      const { catalog, runtime } = driver;
+      catalog.hostConnectionStatuses = { [hostId]: { status: "connected" } };
+      runtime.setThreadStatus(hostId, threadId, "running");
+    },
+    { hostId, threadId },
+  );
+
+  const projectButton = page.getByTestId(`project-button-${cwd}`);
+  await expect(page.getByTestId(`thread-button-${threadId}`)).toBeVisible();
+  await projectButton.click();
+  await expect(page.getByTestId(`thread-button-${threadId}`)).toBeHidden();
+  await projectButton.click();
+  await expect(page.getByTestId(`thread-button-${threadId}`)).toBeVisible();
+  await page.getByTestId(`thread-button-${threadId}`).click();
+  await expect(page.getByTestId(`thread-button-${threadId}`)).toHaveAttribute(
+    "data-selected",
+    "true",
+  );
+  await expect(page.getByTestId(`host-button-${hostId}`).getByLabel("已连接")).toBeVisible();
+  await expect(page.getByTestId(`thread-button-${threadId}`).getByLabel("运行中")).toBeVisible();
+
+  const metrics = await page.getByTestId("sidebar-scroll-area").evaluate(
+    (root, { hostId, threadId, longTitle }) => {
+      const viewport = root.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
+      const threadButton = root.querySelector<HTMLElement>(
+        `[data-testid="thread-button-${CSS.escape(threadId)}"]`,
+      );
+      const title = threadButton?.querySelector<HTMLElement>(`[title="${CSS.escape(longTitle)}"]`);
+      const hostStatus = root.querySelector<HTMLElement>(
+        `[data-testid="host-button-${hostId}"] [aria-label="已连接"]`,
+      );
+      const threadStatus = threadButton?.querySelector<HTMLElement>('[aria-label="运行中"]');
+      const statuses = [hostStatus, threadStatus];
+      if (!viewport || !title || statuses.some((status) => !status)) {
+        throw new Error("Missing sidebar layout nodes");
+      }
+      const viewportRect = viewport.getBoundingClientRect();
+      return {
+        overflow: viewport.scrollWidth - viewport.clientWidth,
+        titleClipped: title.scrollWidth > title.clientWidth,
+        titleOverflow: getComputedStyle(title).textOverflow,
+        statusesInside: statuses.every((status) => {
+          if (!status) return false;
+          const rect = status.getBoundingClientRect();
+          return rect.left >= viewportRect.left && rect.right <= viewportRect.right;
+        }),
+      };
+    },
+    { hostId, threadId, longTitle },
+  );
+  expect(metrics).toEqual({
+    overflow: 0,
+    titleClipped: true,
+    titleOverflow: "ellipsis",
+    statusesInside: true,
   });
-
-  await expect(page.getByTestId("desktop-layout")).toBeVisible();
-  await expect(page.getByTestId("project-button-/workspace/toggle")).toBeVisible();
-  await page.getByTestId("project-button-/workspace/toggle").click();
-  await expect(page.getByTestId("thread-button-toggle-thread")).toBeVisible();
-
-  await page.getByTestId("project-button-/workspace/toggle").click();
-  await expect(page.getByTestId("thread-button-toggle-thread")).toBeHidden();
 });
 
 test("marks completed threads as needing review until they are opened", async ({ page }) => {
@@ -258,96 +315,4 @@ test("sorts pinned threads for display without rewriting persisted pin order", a
     return driver.config.gatewayConfig.pinnedThreads.map((thread) => thread.threadId);
   });
   expect(storedThreadIds).toEqual(pinnedThreads.map((thread) => thread.threadId));
-});
-
-test("long expanded tree labels truncate without displacing trailing statuses", async ({
-  page,
-}) => {
-  await openApp(page);
-  const hostId = 103;
-  const cwd = "/workspace/sidebar-layout";
-  const threadId = "long-sidebar-thread";
-  const longTitle = `Long thread ${"unbroken-segment-".repeat(18)}`;
-  await seedGatewayThread(page, {
-    hostId,
-    cwd,
-    threadId: null,
-    host: {
-      ...defaultGatewayHost(hostId),
-      name: `Long host ${"host-segment-".repeat(12)}`,
-      sshHost: "very-long-hostname.example.internal",
-    },
-    project: {
-      ...defaultGatewayProject(hostId, cwd),
-      name: `Long project ${"project-segment-".repeat(12)}`,
-      remotePath: "/workspace/sidebar-layout",
-    },
-    threads: [{ id: threadId, name: longTitle, pinned: false, updatedAt: 1 }],
-  });
-  await installRealtimeThreadSnapshotMock(page, {
-    hostId,
-    snapshots: {
-      [threadId]: {
-        thread: { id: threadId, name: longTitle },
-        history: { thread: { id: threadId, turns: [] } },
-        cwd,
-        runtimeStatus: "running",
-      },
-    },
-  });
-  await page.evaluate(
-    ({ hostId, threadId }) => {
-      const driver = window.__codexGatewayE2e;
-      if (!driver) throw new Error("Gateway E2E driver is unavailable");
-      const { catalog, runtime } = driver;
-      catalog.hostConnectionStatuses = { [hostId]: { status: "connected" } };
-      runtime.setThreadStatus(hostId, threadId, "running");
-    },
-    { hostId, threadId },
-  );
-
-  await expect(page.getByTestId(`thread-button-${threadId}`)).toBeVisible();
-  await page.getByTestId(`thread-button-${threadId}`).click();
-  await expect(page.getByTestId(`thread-button-${threadId}`)).toHaveAttribute(
-    "data-selected",
-    "true",
-  );
-  await expect(page.getByTestId(`host-button-${hostId}`).getByLabel("已连接")).toBeVisible();
-  await expect(page.getByTestId(`thread-button-${threadId}`).getByLabel("运行中")).toBeVisible();
-
-  const metrics = await page.getByTestId("sidebar-scroll-area").evaluate(
-    (root, { hostId, threadId, longTitle }) => {
-      const viewport = root.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
-      const threadButton = root.querySelector<HTMLElement>(
-        `[data-testid="thread-button-${CSS.escape(threadId)}"]`,
-      );
-      const title = threadButton?.querySelector<HTMLElement>(`[title="${CSS.escape(longTitle)}"]`);
-      const hostStatus = root.querySelector<HTMLElement>(
-        `[data-testid="host-button-${hostId}"] [aria-label="已连接"]`,
-      );
-      const threadStatus = threadButton?.querySelector<HTMLElement>('[aria-label="运行中"]');
-      const statuses = [hostStatus, threadStatus];
-      if (!viewport || !title || statuses.some((status) => !status)) {
-        throw new Error("Missing sidebar layout nodes");
-      }
-      const viewportRect = viewport.getBoundingClientRect();
-      return {
-        overflow: viewport.scrollWidth - viewport.clientWidth,
-        titleClipped: title.scrollWidth > title.clientWidth,
-        titleOverflow: getComputedStyle(title).textOverflow,
-        statusesInside: statuses.every((status) => {
-          if (!status) return false;
-          const rect = status.getBoundingClientRect();
-          return rect.left >= viewportRect.left && rect.right <= viewportRect.right;
-        }),
-      };
-    },
-    { hostId, threadId, longTitle },
-  );
-  expect(metrics).toEqual({
-    overflow: 0,
-    titleClipped: true,
-    titleOverflow: "ellipsis",
-    statusesInside: true,
-  });
 });

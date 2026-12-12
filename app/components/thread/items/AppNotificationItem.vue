@@ -21,8 +21,7 @@ const isModerationMetadata = computed(() => props.item.method === "turn/moderati
 </script>
 
 <template>
-  <!-- Moderation metadata is diagnostic. Keep its summary and payload unmounted until the user
-       opens the notice; collapsing only the JSON still leaves a noisy summary after every turn. -->
+  <!-- When enabled in Appearance, diagnostic rows still defer their details until opened. -->
   <Collapsible
     :default-open="!isModerationMetadata"
     v-slot="{ open }"

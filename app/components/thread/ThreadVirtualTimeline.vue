@@ -12,11 +12,14 @@ import {
   type ThreadTimelineRow,
 } from "@/components/thread/timeline-rows";
 import { buildThreadTurnSections } from "@/components/thread/thread-turn-sections";
+import { activeCodeWait } from "./active-code-wait";
+import { useTimeoutFn } from "@vueuse/core";
 import { useIntermediateStepsDisclosure } from "@/components/thread/useIntermediateStepsDisclosure";
 import { provideFilePreviewContext } from "@/composables/files/useFilePreviewContext";
 import { useGatewayComposerStore } from "@/stores/gateway-composer";
 import { useGatewayThreadTurnsStore } from "@/stores/gateway-thread-turns";
 import { useGatewayThreadRuntimeStore } from "@/stores/gateway-thread-runtime";
+import { useTimelinePreferencesStore } from "@/stores/timeline-preferences";
 import { collaborationModeFromThreadSettings } from "@/utils/thread-collaboration-mode";
 
 const props = defineProps<{
@@ -40,6 +43,7 @@ const composer = useGatewayComposerStore();
 const threadTurns = useGatewayThreadTurnsStore();
 const runtime = useGatewayThreadRuntimeStore();
 const views = useGatewayThreadViewStore();
+const timelinePreferences = useTimelinePreferencesStore();
 
 onScopeDispose(() => {
   if (props.hostId !== null && props.threadId !== null) {
@@ -63,10 +67,29 @@ provideFilePreviewContext({
   workspaceRoot: computed(() => props.workspaceRoot ?? null),
 });
 
+const codeWait = computed(() => {
+  const id = activeTurnId.value;
+  if (!threadIsRunning.value || id === null) return null;
+  return activeCodeWait(views.events, props.hostId, props.threadId, id, Date.now());
+});
+const waitDeadline = computed(() => {
+  const wait = codeWait.value;
+  return wait ? wait.startedAtMs + wait.durationMs : 0;
+});
+const { isPending, start, stop } = useTimeoutFn(
+  () => {},
+  () => Math.max(0, waitDeadline.value - Date.now()),
+  { immediate: false },
+);
+watch(waitDeadline, (deadline) => (deadline > Date.now() ? start() : stop()), { immediate: true });
 const turnStates = computed(() =>
   props.turns.map((turn) => ({
     turn,
-    sections: buildThreadTurnSections(turn, { planModeActive: planModeActive.value }),
+    sections: buildThreadTurnSections(turn, {
+      wait: isPending.value && codeWait.value?.turnId === turn.id ? codeWait.value : null,
+      planModeActive: planModeActive.value,
+      showModerationMetadata: timelinePreferences.showModerationMetadata,
+    }),
   })),
 );
 const disclosureTurns = computed(() =>

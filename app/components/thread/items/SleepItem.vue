@@ -4,13 +4,21 @@ import { Loader2Icon, TimerIcon } from "@lucide/vue";
 import { computed, watch } from "vue";
 import { Checkpoint, CheckpointIcon } from "@codex-gateway/ai-elements/checkpoint";
 import { isItemInProgress } from "@/utils/thread-items";
-import { itemStartedAtMs } from "@/utils/item-timing";
+import { itemStartedAtMs, itemCompletedAtMs } from "@/utils/item-timing";
 import { usePausableTimestamp } from "@/composables/usePausableTimestamp";
 
 const props = defineProps<{ item: ThreadHistoryItem }>();
 
 const { t } = useI18n();
-const inProgress = computed(() => isItemInProgress(props.item));
+// Persisted clock.sleep items carry lifecycle timestamps but no status. An early wake
+// always wins over the requested duration, even when a cached start event is still present.
+const running = computed(
+  () =>
+    itemCompletedAtMs(props.item) === null &&
+    (props.item.status == null
+      ? itemStartedAtMs(props.item) !== null
+      : isItemInProgress(props.item)),
+);
 const { timestamp: now, pause, resume } = usePausableTimestamp(1000);
 const countdown = computed(() => {
   const duration = props.item.durationMs;
@@ -20,9 +28,11 @@ const countdown = computed(() => {
     return null;
   }
   const seconds = Math.ceil(Math.max(0, duration - (now.value - startedAt)) / 1000);
+  if (seconds === 0) return null;
   const minutes = Math.floor(seconds / 60);
   return minutes > 0 ? `${minutes}m ${seconds % 60}s` : `${seconds}s`;
 });
+const inProgress = computed(() => running.value && countdown.value !== null);
 watch(inProgress, (active) => (active ? resume() : pause()), { immediate: true });
 </script>
 

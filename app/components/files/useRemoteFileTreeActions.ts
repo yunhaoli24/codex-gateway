@@ -3,17 +3,20 @@ import { ref, toValue, type MaybeRefOrGetter } from "vue";
 import { toast } from "@codex-gateway/ui/sonner";
 import ensureError from "ensure-error";
 import { useGatewayFileWorkspaceStore } from "@/stores/file-workspace";
+import type { RemoteDeleteTarget } from "@/stores/file-workspace/types";
+import { gatewayErrorMessage } from "@/utils/gateway-error";
 import { downloadRemoteFile, downloadRemoteFolder } from "@/utils/remote-file-transport";
 
 export function useRemoteFileTreeActions(options: {
   hostId: MaybeRefOrGetter<number>;
   threadId: MaybeRefOrGetter<string>;
   rootPath: MaybeRefOrGetter<string>;
+  onDeleted: (target: RemoteDeleteTarget) => void;
 }) {
   const { t } = useI18n();
   const fileWorkspace = useGatewayFileWorkspaceStore();
   const { copy } = useClipboard();
-  const pendingDeletePath = ref<string | null>(null);
+  const pendingDelete = ref<(RemoteDeleteTarget & ReturnType<typeof workspaceScope>) | null>(null);
   const deleting = ref(false);
 
   async function copyAbsolutePath(path: string) {
@@ -47,31 +50,58 @@ export function useRemoteFileTreeActions(options: {
     }
   }
 
-  function requestDelete(path: string) {
-    pendingDeletePath.value = path;
+  function requestDelete(target: RemoteDeleteTarget) {
+    pendingDelete.value = { ...target, ...workspaceScope() };
+  }
+
+  function workspaceScope() {
+    return {
+      hostId: toValue(options.hostId),
+      threadId: toValue(options.threadId),
+      rootPath: toValue(options.rootPath),
+    };
   }
 
   function cancelDelete() {
-    if (!deleting.value) pendingDeletePath.value = null;
+    if (!deleting.value) pendingDelete.value = null;
   }
 
   async function confirmDelete() {
-    const path = pendingDeletePath.value;
-    if (path === null || path === "" || deleting.value) return;
+    const target = pendingDelete.value;
+    if (target === null || deleting.value) return;
+    const { hostId, threadId, rootPath } = target;
+    const current = workspaceScope();
+    if (
+      hostId !== current.hostId ||
+      threadId !== current.threadId ||
+      rootPath !== current.rootPath
+    ) {
+      cancelDelete();
+      return;
+    }
     deleting.value = true;
+    const folder = target.type === "directory";
     try {
-      await fileWorkspace.deleteFile(toValue(options.hostId), toValue(options.threadId), path);
-      pendingDeletePath.value = null;
-      toast.success(t("app.fileDeleteSucceeded"));
+      await fileWorkspace.deleteEntry(hostId, threadId, rootPath, target);
+      pendingDelete.value = null;
+      if (
+        hostId === toValue(options.hostId) &&
+        threadId === toValue(options.threadId) &&
+        rootPath === toValue(options.rootPath)
+      ) {
+        options.onDeleted(target);
+      }
+      toast.success(t(folder ? "app.folderDeleteSucceeded" : "app.fileDeleteSucceeded"));
     } catch (error) {
-      toast.error(t("app.deleteFileFailed"), { description: errorMessage(error) });
+      const title = t(folder ? "app.deleteFolderFailed" : "app.deleteFileFailed");
+      toast.error(title, { description: gatewayErrorMessage(error, title) });
     } finally {
       deleting.value = false;
     }
   }
 
   return {
-    pendingDeletePath,
+    pendingDelete,
     deleting,
     copyAbsolutePath,
     downloadFile,

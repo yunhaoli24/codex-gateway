@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -9,10 +8,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@codex-gateway/ui/alert-dialog";
+import { Button } from "@codex-gateway/ui/button";
+import type { RemoteDeleteTarget } from "@/stores/file-workspace/types";
 
 defineProps<{
-  open: boolean;
-  path: string | null;
+  target: RemoteDeleteTarget | null;
   deleting: boolean;
 }>();
 
@@ -23,16 +23,26 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <AlertDialog :open="open" @update:open="(value) => !value && emit('cancel')">
+  <AlertDialog :open="target !== null" @update:open="(value) => !value && emit('cancel')">
     <AlertDialogContent>
       <AlertDialogHeader>
-        <AlertDialogTitle>{{ $t("app.deleteFileTitle") }}</AlertDialogTitle>
+        <AlertDialogTitle>
+          {{ $t(target?.type === "directory" ? "app.deleteFolderTitle" : "app.deleteFileTitle") }}
+        </AlertDialogTitle>
         <AlertDialogDescription class="space-y-2">
-          <span class="block">{{ $t("app.deleteFileDescription") }}</span>
+          <span class="block">
+            {{
+              $t(
+                target?.type === "directory"
+                  ? "app.deleteFolderDescription"
+                  : "app.deleteFileDescription",
+              )
+            }}
+          </span>
           <code
             class="block max-h-28 overflow-auto break-all rounded-md bg-canvas-soft p-3 text-xs"
           >
-            {{ path }}
+            {{ target?.path }}
           </code>
         </AlertDialogDescription>
       </AlertDialogHeader>
@@ -40,13 +50,9 @@ const emit = defineEmits<{
         <AlertDialogCancel :disabled="deleting" @click="emit('cancel')">
           {{ $t("app.cancelFileDelete") }}
         </AlertDialogCancel>
-        <AlertDialogAction
-          variant="destructive"
-          :disabled="deleting"
-          @click.capture="emit('confirm')"
-        >
+        <Button type="button" variant="destructive" :disabled="deleting" @click="emit('confirm')">
           {{ $t("app.confirmDeleteFile") }}
-        </AlertDialogAction>
+        </Button>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>

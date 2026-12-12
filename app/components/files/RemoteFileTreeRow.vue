@@ -17,6 +17,7 @@ import {
   ContextMenuTrigger,
 } from "@codex-gateway/ui/context-menu";
 import { useLongPressContextMenu } from "@/composables/interactions/useLongPressContextMenu";
+import type { RemoteDeleteTarget } from "@/stores/file-workspace/types";
 import { gitStatusTextClass } from "@/utils/git-status-presentation";
 import GitStatusBadge from "./git/GitStatusBadge.vue";
 
@@ -33,6 +34,7 @@ defineProps<{
   gitStatus: RemoteGitFileStatus | null;
   descendantChangeCount: number;
   uploadTarget: boolean;
+  isRoot: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -40,7 +42,7 @@ const emit = defineEmits<{
   download: [path: string];
   downloadFolder: [path: string];
   copyPath: [path: string];
-  delete: [path: string];
+  delete: [target: RemoteDeleteTarget];
 }>();
 
 const { longPressContextMenuHandlers } = useLongPressContextMenu({ menuWidthEstimate: 192 });
@@ -111,12 +113,12 @@ const { longPressContextMenuHandlers } = useLongPressContextMenu({ menuWidthEsti
         {{ $t("app.copyAbsolutePath") }}
       </ContextMenuItem>
       <ContextMenuItem
-        v-if="node.type === 'file'"
+        v-if="!isRoot && (node.type === 'file' || node.type === 'directory')"
         variant="destructive"
-        @select="emit('delete', node.path)"
+        @select="emit('delete', { path: node.path, type: node.type })"
       >
         <Trash2Icon class="size-4" />
-        {{ $t("app.deleteFile") }}
+        {{ $t(node.type === "directory" ? "app.deleteFolder" : "app.deleteFile") }}
       </ContextMenuItem>
     </ContextMenuContent>
   </ContextMenu>

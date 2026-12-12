@@ -172,9 +172,7 @@ function selectedTimelineUsesCachedReference(page: Page, threadId: string) {
   }, threadId);
 }
 
-test("streaming output stays pinned when the user is already at the latest content", async ({
-  page,
-}) => {
+test("follows streaming output until the reader drags the native scrollbar", async ({ page }) => {
   await openApp(page);
   const threadId = "e2e-pinned-stream-thread";
   const agentLines = Array.from(
@@ -227,49 +225,33 @@ test("streaming output stays pinned when the user is already at the latest conte
     ).toBeVisible();
     await expect.poll(() => chatViewportBottomDistance(page)).toBeLessThanOrEqual(2);
   }
-});
+  await test.step("drag away from latest", async () => {
+    await page.getByTestId("chat-scroll-area").evaluate((root: HTMLElement) => {
+      const viewport = root.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
+      if (viewport === null) throw new Error("Missing chat viewport");
+      const box = viewport.getBoundingClientRect();
+      viewport.dispatchEvent(
+        new PointerEvent("pointerdown", {
+          bubbles: true,
+          button: 0,
+          clientX: box.right - 1,
+          clientY: box.top + box.height / 2,
+          pointerId: 1,
+          pointerType: "mouse",
+        }),
+      );
+      viewport.scrollTop = Math.max(0, viewport.scrollTop - viewport.clientHeight);
+      viewport.dispatchEvent(new Event("scroll"));
+      viewport.dispatchEvent(
+        new PointerEvent("pointerup", { bubbles: true, pointerId: 1, pointerType: "mouse" }),
+      );
+    });
 
-test("dragging the native scrollbar away from latest disables bottom following", async ({
-  page,
-}) => {
-  await openApp(page);
-  const threadId = "e2e-scrollbar-thumb-detach-thread";
-  await seedGatewayThread(page, {
-    cwd: "/tmp/e2e",
-    threadId,
-    currentThread: { id: threadId, name: "Scrollbar Thumb Detach" },
-    status: "running",
-    history: {
-      thread: {
-        id: threadId,
-        turns: buildVariableHeightTurns(threadId, 36, "scrollbar drag history"),
-      },
-    },
-  });
-
-  await scrollChatViewportToBottom(page);
-  await page.getByTestId("chat-scroll-area").evaluate((root: HTMLElement) => {
-    const viewport = root.querySelector<HTMLElement>('[data-slot="scroll-area-viewport"]');
-    if (viewport === null) throw new Error("Missing chat viewport");
-    const box = viewport.getBoundingClientRect();
-    viewport.dispatchEvent(
-      new PointerEvent("pointerdown", {
-        bubbles: true,
-        button: 0,
-        clientX: box.right - 1,
-        clientY: box.top + box.height / 2,
-        pointerId: 1,
-        pointerType: "mouse",
-      }),
-    );
-    viewport.scrollTop = Math.max(0, viewport.scrollTop - viewport.clientHeight);
-    viewport.dispatchEvent(new Event("scroll"));
-    viewport.dispatchEvent(
-      new PointerEvent("pointerup", { bubbles: true, pointerId: 1, pointerType: "mouse" }),
+    await expect(page.getByTestId("chat-scroll-area")).toHaveAttribute(
+      "data-follow-latest",
+      "false",
     );
   });
-
-  await expect(page.getByTestId("chat-scroll-area")).toHaveAttribute("data-follow-latest", "false");
 });
 
 test("a settled detached reader keeps its anchor when an already measured row above reflows", async ({
@@ -302,7 +284,7 @@ test("a settled detached reader keeps its anchor when an already measured row ab
   await expect(page.getByTestId("chat-scroll-area")).toHaveAttribute("data-follow-latest", "false");
 });
 
-test("streaming output does not drift the viewport during upward wheel scrolling", async ({
+test("keeps the reader anchored in both wheel directions until returning to latest", async ({
   page,
 }) => {
   await openApp(page);
@@ -380,78 +362,43 @@ test("streaming output does not drift the viewport during upward wheel scrolling
   await expect.poll(() => visibleTextTop(page, anchor.text)).toBeLessThanOrEqual(anchor.top + 2);
   await expect(page.getByTestId("chat-scroll-area")).toHaveAttribute("data-follow-latest", "false");
 
+  await test.step("scroll back down while new output arrives", async () => {
+    await scrollChatViewportBy(page, -900);
+    await expect(page.getByTestId("chat-scroll-area")).toHaveAttribute(
+      "data-follow-latest",
+      "false",
+    );
+
+    for (let batch = 0; batch < 3; batch += 1) {
+      await scrollChatViewportBy(page, 120);
+      const anchor = await captureVisibleTextAnchor(page, "wheel scroll history");
+      await appendAgentStreamLines(page, {
+        itemId: "agent-wheel-streaming",
+        prefix: `downward stream batch ${batch + 1}`,
+        count: 8,
+      });
+      await waitForAnimationFrames(page, 2);
+
+      await expect
+        .poll(() => visibleTextTop(page, anchor.text))
+        .toBeGreaterThanOrEqual(anchor.top - 2);
+      await expect
+        .poll(() => visibleTextTop(page, anchor.text))
+        .toBeLessThanOrEqual(anchor.top + 2);
+      await expect(page.getByTestId("chat-scroll-area")).toHaveAttribute(
+        "data-follow-latest",
+        "false",
+      );
+    }
+  });
   // The streamed rows are below the current virtual window. Returning to latest verifies that
   // normal reactive updates were retained without weakening virtualization for off-screen content.
   await scrollChatViewportToBottom(page);
   await expect(page.getByText("wheel stream detached 008", { exact: true })).toBeVisible();
   await expect(page.getByText("new row streamed during scroll", { exact: true })).toBeVisible();
-});
-
-test("downward wheel scrolling stays detached until the reader reaches latest", async ({
-  page,
-}) => {
-  await openApp(page);
-  const threadId = "e2e-downward-wheel-stream-thread";
-  await seedGatewayThread(page, {
-    cwd: "/tmp/e2e",
-    threadId,
-    currentThread: { id: threadId, name: "Downward Wheel Stream" },
-    status: "running",
-    history: {
-      thread: {
-        id: threadId,
-        turns: [
-          ...buildVariableHeightTurns(threadId, 32, "downward scroll history"),
-          {
-            id: "turn-downward-streaming",
-            status: "running",
-            items: [
-              {
-                id: "agent-downward-streaming",
-                type: "agentMessage",
-                status: "inProgress",
-                text: "downward stream initial output",
-              },
-            ],
-          },
-        ],
-      },
-    },
-  });
-
-  await expect(page.getByText("downward stream initial output")).toBeVisible();
-  // Establish the same settled starting geometry as a real reader before injecting wheel input.
-  // A visible final row alone does not prove that ResizeObserver has committed the virtual
-  // document height; scrolling during that initial transaction would test mount settling rather
-  // than whether later streamed output preserves a detached viewport.
-  await waitForScrollableChatViewportAtBottom(page);
-  await scrollChatViewportBy(page, -900);
-  await expect(page.getByTestId("chat-scroll-area")).toHaveAttribute("data-follow-latest", "false");
-
-  for (let batch = 0; batch < 3; batch += 1) {
-    await scrollChatViewportBy(page, 120);
-    const anchor = await captureVisibleTextAnchor(page, "downward scroll history");
-    await appendAgentStreamLines(page, {
-      itemId: "agent-downward-streaming",
-      prefix: `downward stream batch ${batch + 1}`,
-      count: 8,
-    });
-    await waitForAnimationFrames(page, 2);
-
-    await expect
-      .poll(() => visibleTextTop(page, anchor.text))
-      .toBeGreaterThanOrEqual(anchor.top - 2);
-    await expect.poll(() => visibleTextTop(page, anchor.text)).toBeLessThanOrEqual(anchor.top + 2);
-    await expect(page.getByTestId("chat-scroll-area")).toHaveAttribute(
-      "data-follow-latest",
-      "false",
-    );
-  }
-
-  await scrollChatViewportToBottom(page);
   await expect(page.getByTestId("chat-scroll-area")).toHaveAttribute("data-follow-latest", "true");
   await appendAgentStreamLines(page, {
-    itemId: "agent-downward-streaming",
+    itemId: "agent-wheel-streaming",
     prefix: "downward stream after relock",
     count: 12,
   });

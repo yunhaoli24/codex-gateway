@@ -7,13 +7,12 @@ import { projectThreadTimelineHistory } from "../../shared/thread-history/timeli
 import type { ThreadViewState } from "../../app/stores/gateway/types";
 import { gatewayThreadFixture } from "./fixtures/gateway-thread";
 
-test("file diff blocks can collapse and expand after virtual timeline measurement", async ({
-  page,
-}) => {
+test("preserves diff expansion and horizontal position during streaming", async ({ page }) => {
   await openApp(page);
   const threadId = "e2e-diff-thread";
   const workspaceRoot = "/workspace/diff-ui";
   const changedFilePath = `${workspaceRoot}/src/example.py`;
+  const longValue = "x".repeat(220);
   const diff = [
     "diff --git a/src/example.py b/src/example.py",
     "index 1111111..2222222 100644",
@@ -22,7 +21,7 @@ test("file diff blocks can collapse and expand after virtual timeline measuremen
     "@@ -1,2 +1,3 @@",
     " print('before')",
     "-old_value = 'short'",
-    "+new_value = 'this is a deliberately long changed line to require horizontal scrolling in the diff viewport'",
+    `+new_value = '${longValue}'`,
     "+print(new_value)",
   ].join("\n");
 
@@ -46,7 +45,7 @@ test("file diff blocks can collapse and expand after virtual timeline measuremen
               {
                 id: "file-change-1",
                 type: "fileChange",
-                status: "completed",
+                status: "running",
                 changes: [{ path: changedFilePath, kind: "update", diff }],
               },
             ],
@@ -86,6 +85,21 @@ test("file diff blocks can collapse and expand after virtual timeline measuremen
   await expect(toggle).toHaveAttribute("data-state", "open");
   await expect(diffText).toBeVisible();
   await expect(page.getByText("streamed while manually collapsed 001")).toBeVisible();
+  await test.step("keep the selected horizontal position after reopening", async () => {
+    const chosenScrollLeft = await setDiffScrollLeft(page, changedFilePath, 96);
+    expect(chosenScrollLeft).toBeGreaterThan(0);
+
+    await appendFileDiffLines(page, {
+      itemId: "file-change-1",
+      path: changedFilePath,
+      prefix: `streamed wide diff line ${longValue}`,
+      count: 24,
+    });
+    await expect(page.getByText("streamed wide diff line").first()).toBeVisible();
+    await expect
+      .poll(async () => Math.abs((await diffScrollLeft(page, changedFilePath)) - chosenScrollLeft))
+      .toBeLessThanOrEqual(2);
+  });
 });
 
 test("command labels unwrap official shell invocations and short output uses natural height", async ({
@@ -157,67 +171,6 @@ test("command labels unwrap official shell invocations and short output uses nat
       }),
     )
     .toBeLessThan(96);
-});
-
-test("streaming diff keeps user-selected horizontal scroll position", async ({ page }) => {
-  await openApp(page);
-  const threadId = "e2e-diff-horizontal-scroll-thread";
-  const longValue = "x".repeat(220);
-  const diff = [
-    "diff --git a/src/wide.py b/src/wide.py",
-    "index 1111111..2222222 100644",
-    "--- a/src/wide.py",
-    "+++ b/src/wide.py",
-    "@@ -1,20 +1,20 @@",
-    ...Array.from(
-      { length: 36 },
-      (_, index) => `+wide_line_${String(index + 1).padStart(3, "0")} = '${longValue}'`,
-    ),
-  ].join("\n");
-
-  await seedGatewayThread(page, {
-    threadId,
-    cwd: "/tmp/e2e",
-    currentThread: { id: threadId, name: "Diff Horizontal Scroll" },
-    history: {
-      thread: {
-        id: threadId,
-        turns: [
-          {
-            id: "turn-diff-horizontal",
-            status: "running",
-            items: [
-              {
-                id: "file-wide-1",
-                type: "fileChange",
-                status: "running",
-                changes: [{ path: "src/wide.py", kind: "update", diff }],
-              },
-            ],
-          },
-        ],
-      },
-    },
-  });
-
-  await openIntermediateSteps(page);
-  await expect(
-    page.getByRole("button", { name: /收起差异：src\/wide\.py/ }).first(),
-  ).toHaveAttribute("data-state", "open");
-  await expect(page.getByText("wide_line_001")).toBeVisible();
-  const chosenScrollLeft = await setDiffScrollLeft(page, "src/wide.py", 96);
-  expect(chosenScrollLeft).toBeGreaterThan(0);
-
-  await appendFileDiffLines(page, {
-    itemId: "file-wide-1",
-    path: "src/wide.py",
-    prefix: `streamed wide diff line ${longValue}`,
-    count: 24,
-  });
-
-  await page.waitForTimeout(300);
-  await expect.poll(() => diffScrollLeft(page, "src/wide.py")).toBeGreaterThanOrEqual(94);
-  await expect.poll(() => diffScrollLeft(page, "src/wide.py")).toBeLessThanOrEqual(98);
 });
 
 test("switching threads keeps asynchronously rendered diff content in normal flow", async ({

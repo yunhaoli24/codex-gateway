@@ -14,7 +14,7 @@ import { useRemoteFileTreeActions } from "./useRemoteFileTreeActions";
 import { useRemoteFileTreeReveal } from "./useRemoteFileTreeReveal";
 import { useWorkspaceFileUpload } from "./useWorkspaceFileUpload";
 import WorkspaceFileUpload from "./WorkspaceFileUpload.vue";
-import { parentPath } from "@/stores/file-workspace/paths";
+import { isPathWithinRoot, parentPath } from "@/stores/file-workspace/paths";
 
 interface FileTreeNode {
   name: string;
@@ -39,12 +39,21 @@ const gitWorkspace = useFileGitWorkspace({
   hostId: () => props.hostId,
   rootPath: () => props.rootPath,
 });
+const selected = ref<FileTreeNode>();
 const fileActions = useRemoteFileTreeActions({
   hostId: () => props.hostId,
   threadId: () => props.threadId,
   rootPath: () => props.rootPath,
+  onDeleted: ({ path, type }) => {
+    const current = selected.value?.path;
+    if (
+      current === path ||
+      (current !== undefined && type === "directory" && isPathWithinRoot(path, current))
+    ) {
+      selected.value = undefined;
+    }
+  },
 });
-const selected = ref<FileTreeNode>();
 const { t } = useI18n();
 const upload = useWorkspaceFileUpload({
   hostId: () => props.hostId,
@@ -255,6 +264,7 @@ function fileTreeNode(value: unknown) {
           v-for="item in flattenItems"
           :key="item._id"
           :node="fileTreeNode(item.value)"
+          :is-root="fileTreeNode(item.value).path === rootPath"
           :level="item.level"
           :upload-target="dropPath === fileTreeNode(item.value).path"
           :git-status="gitWorkspace.changeForPath(fileTreeNode(item.value).path)?.status ?? null"
@@ -273,8 +283,7 @@ function fileTreeNode(value: unknown) {
     </div>
 
     <RemoteFileDeleteDialog
-      :open="Boolean(fileActions.pendingDeletePath.value)"
-      :path="fileActions.pendingDeletePath.value"
+      :target="fileActions.pendingDelete.value"
       :deleting="fileActions.deleting.value"
       @cancel="fileActions.cancelDelete"
       @confirm="fileActions.confirmDelete"

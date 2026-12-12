@@ -41,7 +41,7 @@ import {
   waitForSelectedThreadId,
 } from "./helpers/remote-codex";
 
-test("uses the mobile layout with hidden sidebar, composer shell, and host management", async ({
+test("manages a mobile host and uses long press to start, pin and rename a thread", async ({
   page,
   remoteWorkspace,
 }, testInfo) => {
@@ -86,6 +86,51 @@ test("uses the mobile layout with hidden sidebar, composer shell, and host manag
       .getByRole("textbox", { name: "名称", exact: true }),
   ).toHaveValue(host.name);
   await page.keyboard.press("Escape");
+  await test.step("manage a thread from the mobile sidebar", async () => {
+    const project = await configureProject(page, host.id, remoteWorkspace.remote.projectPath);
+    await reloadApp(page);
+
+    if (
+      !(await page
+        .getByTestId("settings-toggle")
+        .isVisible()
+        .catch(() => false))
+    ) {
+      await page.getByTestId("mobile-sidebar-toggle").click();
+    }
+    await expect(page.getByTestId(`project-button-${project.remotePath}`)).toBeVisible();
+    await longPress(page, page.getByTestId(`project-button-${project.remotePath}`));
+    await page.getByRole("menuitem", { name: /新建/ }).click();
+    const threadId = await waitForSelectedThreadId(page);
+
+    await page.getByTestId("mobile-sidebar-toggle").click();
+    await page.getByTestId(`project-button-${project.remotePath}`).click();
+    await expect(page.getByTestId("project-thread-list")).toBeVisible();
+    await expect(page.getByTestId("open-tmux-mobile-button")).toBeVisible();
+    await expect(page.getByTestId("open-host-monitor-mobile-button")).toBeVisible();
+    await page.getByTestId("open-host-monitor-mobile-button").click();
+    await expect(page.getByTestId("host-metrics-panel")).toBeVisible();
+    await page.getByRole("tab", { name: /Agent/ }).click();
+    await page.getByTestId("open-terminal-mobile-button").click();
+    await expect(page.getByTestId("terminal-panel")).toBeVisible({ timeout: 30_000 });
+    await page.getByRole("tab", { name: /Agent/ }).click();
+    await expect(page.getByTestId("project-thread-list")).toBeVisible();
+    const threadButton = page.getByTestId(`project-thread-row-${threadId}`);
+    await expect(threadButton).toBeVisible({ timeout: 30_000 });
+
+    await longPress(page, threadButton);
+    await page.getByRole("menuitem", { name: /置顶/ }).click();
+    await page.getByTestId("mobile-sidebar-toggle").click();
+    const pinnedThread = page.getByTestId(`pinned-thread-button-${threadId}`);
+    await expect(pinnedThread).toBeVisible();
+
+    await longPress(page, pinnedThread);
+    await page.getByRole("menuitem", { name: /重命名/ }).click();
+    await expect(page.getByTestId("rename-thread-dialog")).toBeVisible();
+    await page.getByTestId("rename-thread-input").fill("Renamed mobile thread");
+    await page.getByTestId("rename-thread-submit").click();
+    await expect(pinnedThread).toContainText("Renamed mobile thread");
+  });
 });
 
 test("shows model, effort and context with an expandable mobile approval menu", async ({
@@ -603,57 +648,6 @@ test("mobile momentum scrolling stays anchored after touchend while output strea
     .toBeLessThanOrEqual(finalAnchor!.top + 2);
 });
 
-test("opens sidebar context actions with long press on mobile", async ({
-  page,
-  remoteWorkspace,
-}) => {
-  const { remote } = remoteWorkspace;
-  await openApp(page);
-  const { project } = await createConfiguredHostAndProject(page, remote);
-  await reloadApp(page);
-
-  if (
-    !(await page
-      .getByTestId("settings-toggle")
-      .isVisible()
-      .catch(() => false))
-  ) {
-    await page.getByTestId("mobile-sidebar-toggle").click();
-  }
-  await expect(page.getByTestId(`project-button-${project.remotePath}`)).toBeVisible();
-  await longPress(page, page.getByTestId(`project-button-${project.remotePath}`));
-  await page.getByRole("menuitem", { name: /新建/ }).click();
-  const threadId = await waitForSelectedThreadId(page);
-
-  await page.getByTestId("mobile-sidebar-toggle").click();
-  await page.getByTestId(`project-button-${project.remotePath}`).click();
-  await expect(page.getByTestId("project-thread-list")).toBeVisible();
-  await expect(page.getByTestId("open-tmux-mobile-button")).toBeVisible();
-  await expect(page.getByTestId("open-host-monitor-mobile-button")).toBeVisible();
-  await page.getByTestId("open-host-monitor-mobile-button").click();
-  await expect(page.getByTestId("host-metrics-panel")).toBeVisible();
-  await page.getByRole("tab", { name: /Agent/ }).click();
-  await page.getByTestId("open-terminal-mobile-button").click();
-  await expect(page.getByTestId("terminal-panel")).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("tab", { name: /Agent/ }).click();
-  await expect(page.getByTestId("project-thread-list")).toBeVisible();
-  const threadButton = page.getByTestId(`project-thread-row-${threadId}`);
-  await expect(threadButton).toBeVisible({ timeout: 30_000 });
-
-  await longPress(page, threadButton);
-  await page.getByRole("menuitem", { name: /置顶/ }).click();
-  await page.getByTestId("mobile-sidebar-toggle").click();
-  const pinnedThread = page.getByTestId(`pinned-thread-button-${threadId}`);
-  await expect(pinnedThread).toBeVisible();
-
-  await longPress(page, pinnedThread);
-  await page.getByRole("menuitem", { name: /重命名/ }).click();
-  await expect(page.getByTestId("rename-thread-dialog")).toBeVisible();
-  await page.getByTestId("rename-thread-input").fill("Renamed mobile thread");
-  await page.getByTestId("rename-thread-submit").click();
-  await expect(pinnedThread).toContainText("Renamed mobile thread");
-});
-
 test("opens and closes the subagent side panel on mobile", async ({ page }) => {
   await openApp(page);
   const threadId = "mobile-parent-thread";
@@ -919,20 +913,22 @@ async function createConfiguredHostAndProject(
     },
     (value) => hostRecordSchema.parse(value),
   );
-  const project = await authenticatedFetch(
+  return { host, project: await configureProject(page, host.id, projectPath) };
+}
+async function configureProject(page: Page, hostId: number, projectPath: string) {
+  return await authenticatedFetch(
     page,
     {
       url: "/api/projects",
       method: "POST",
       body: {
-        hostId: host.id,
+        hostId,
         name: `mobile-longpress-project-${Date.now()}`,
         remotePath: projectPath,
       },
     },
     (value) => projectRecordSchema.parse(value),
   );
-  return { host, project };
 }
 
 function shellQuote(value: string) {
