@@ -124,6 +124,14 @@ export function useSidebarTree(longPressTriggered: Ref<boolean>) {
     }
   }
 
+  function revealProject(project: ProjectRecord) {
+    const key = workspaceDirectoryKey(project.hostId, project.remotePath);
+    expandedHostIds.value = new Set(expandedHostIds.value).add(project.hostId);
+    expandedProjectKeys.value = new Set(expandedProjectKeys.value).add(key);
+    selectedHostId.value = project.hostId;
+    void store.selectProject(project.remotePath);
+  }
+
   function startThreadInProject(project: ProjectRecord) {
     // The sidebar quick-start never carries a user model selection, so it must not pin the
     // catalog default: starting without an override lets the host's own configuration decide.
@@ -206,6 +214,7 @@ export function useSidebarTree(longPressTriggered: Ref<boolean>) {
     openPinnedThread,
     selectHost,
     selectProject,
+    revealProject,
     startThreadInProject,
     threadRuntimeStatus,
     threadCompletionAttention,

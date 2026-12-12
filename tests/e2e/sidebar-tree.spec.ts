@@ -351,3 +351,67 @@ test("long expanded tree labels truncate without displacing trailing statuses", 
     statusesInside: true,
   });
 });
+
+test("filters remote project groups from the sidebar search", async ({ page }) => {
+  await openApp(page);
+  await seedGatewayThread(page, {
+    hostId: 210,
+    cwd: null,
+    host: { ...defaultGatewayHost(210), name: "Search Host" },
+    project: null,
+    threads: [],
+  });
+  await page.evaluate(() => {
+    const driver = window.__codexGatewayE2e;
+    if (!driver) throw new Error("Gateway E2E driver is unavailable");
+    const baseHost = driver.catalog.hosts[0];
+    if (!baseHost) throw new Error("Missing seeded host");
+    const now = new Date().toISOString();
+    driver.catalog.hosts = [
+      { ...baseHost, id: 210, name: "Search Host", sshHost: "search-host" },
+      { ...baseHost, id: 211, name: "Other Host", sshHost: "other-host" },
+    ];
+    driver.catalog.projects = [
+      {
+        hostId: 210,
+        name: "kvcachestore",
+        remotePath: "/workspace/kvcachestore",
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        hostId: 210,
+        name: "codex-gateway",
+        remotePath: "/workspace/codex-gateway",
+        createdAt: now,
+        updatedAt: now,
+      },
+      {
+        hostId: 211,
+        name: "mooncake",
+        remotePath: "/data/mooncake",
+        createdAt: now,
+        updatedAt: now,
+      },
+    ];
+    driver.catalog.selectProject = async (cwd: string) => {
+      const { navigation } = driver;
+      navigation.selectedCwd = cwd;
+      navigation.selectedThreadId = null;
+    };
+  });
+
+  const input = page.getByTestId("project-search-input");
+  await page.keyboard.press("Control+K");
+  await expect(input).toBeFocused();
+  await input.fill("kcst");
+
+  await expect(page.getByTestId("project-search-result-/workspace/kvcachestore")).toBeVisible();
+  await expect(page.getByTestId("project-search-result-/workspace/codex-gateway")).toBeHidden();
+  await expect(page.getByTestId("project-search-result-/data/mooncake")).toBeHidden();
+
+  await input.press("Enter");
+  await expect(input).toHaveValue("");
+  await expect(page.getByTestId("project-search-results")).toBeHidden();
+  await expect(page.getByTestId("project-button-/workspace/kvcachestore")).toBeVisible();
+});
