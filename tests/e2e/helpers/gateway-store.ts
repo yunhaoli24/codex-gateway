@@ -587,13 +587,9 @@ export function capturedServerRequestResponse(page: Page) {
   return realtimeServerRequestResponse(page);
 }
 
-export async function installRealtimeInterruptMock(
-  page: Page,
-  input: { passThroughNonInterrupt?: boolean } = {},
-) {
+export async function installRealtimeInterruptMock(page: Page) {
   // The shared Playwright route already dispatches all supported protocol messages, so non-
   // interrupt traffic remains available without forwarding through a replaced browser socket.
-  void input.passThroughNonInterrupt;
   installRealtimeInterruptRoute(page);
 }
 

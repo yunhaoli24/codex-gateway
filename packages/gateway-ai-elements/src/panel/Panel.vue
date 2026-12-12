@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import type { PanelPositionType } from "@vue-flow/core";
+import type { PanelPosition } from "@xyflow/vue";
 import type { HTMLAttributes } from "vue";
 import { cn } from "@codex-gateway/ui/utils";
-import { Panel as PanelPrimitive } from "@vue-flow/core";
+import { Panel as PanelPrimitive } from "@xyflow/vue";
 import { reactiveOmit } from "@vueuse/core";
 
 interface PanelProps {
   class?: HTMLAttributes["class"];
-  position?: PanelPositionType;
+  position?: PanelPosition;
 }
 
 const props = withDefaults(defineProps<PanelProps>(), {

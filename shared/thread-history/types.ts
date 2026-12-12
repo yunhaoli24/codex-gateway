@@ -172,6 +172,8 @@ export interface ThreadResponseUsage {
 
 export interface ThreadHistoryTurn {
   id?: string | number | null;
+  /** Caller-supplied turn correlation ID added to the official Turn schema in Codex 0.177.0. */
+  clientTurnId?: string | null;
   /** Official origin of this turn's chain of work, supplied by Turn lifecycle payloads. */
   rootTurnId?: string | null;
   status?: ThreadHistoryStatus;

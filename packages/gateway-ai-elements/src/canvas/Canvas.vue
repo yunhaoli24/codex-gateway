@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import type { FlowProps, FlowSlots } from "@vue-flow/core";
-import { Background } from "@vue-flow/background";
-import { VueFlow } from "@vue-flow/core";
+import type { VueFlowProps, VueFlowSlots } from "@xyflow/vue";
+import { Background, VueFlow } from "@xyflow/vue";
 import { computed, useAttrs } from "vue";
-import "@vue-flow/core/dist/style.css";
-import "@vue-flow/core/dist/theme-default.css";
+import "@xyflow/vue/style.css";
 
-const props = withDefaults(defineProps<FlowProps>(), {
+const props = withDefaults(defineProps<VueFlowProps>(), {
   deleteKeyCode: () => ["Backspace", "Delete"],
   fitViewOnInit: true,
   panOnDrag: false,
@@ -15,14 +13,21 @@ const props = withDefaults(defineProps<FlowProps>(), {
   zoomOnDoubleClick: false,
 });
 
-const slots = defineSlots<FlowSlots>();
+const slots = defineSlots<VueFlowSlots>();
 const attrs = useAttrs();
 
 // Vue Flow exposes a very large overloaded event surface. Passing that overload set through
 // Reka's generic emit mapper exceeds TypeScript 6's instantiation depth. Undeclared listeners are
-// native Vue fallthrough attrs, so forwarding props and attrs preserves the wrapper semantics
-// without weakening types or duplicating every Vue Flow event.
-const forwarded = computed(() => ({ ...props, ...attrs }));
+// native Vue fallthrough attrs. Its nullable onBeforeDelete option is normalized because Vue's
+// component listener surface accepts a callback or omission, not null.
+const forwarded = computed(() => {
+  const { onBeforeDelete, ...flowProps } = props;
+  return {
+    ...flowProps,
+    ...attrs,
+    ...(onBeforeDelete == null ? {} : { onBeforeDelete }),
+  };
+});
 </script>
 
 <template>

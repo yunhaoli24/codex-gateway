@@ -1,9 +1,7 @@
-# Keep TypeScript on 6.x until both sides of the build toolchain support 7.x:
-# vue-tsc currently imports the removed `typescript/lib/tsc` subpath, while
-# @nuxtjs/i18n's compile-time source analysis reaches
-# @typescript-eslint/typescript-estree, whose peer range still excludes TS 7.
-# The parser is build-only and is not copied into the production runner. Do not
-# upgrade TypeScript in isolation merely because `pnpm outdated` advertises 7.x.
+# Keep TypeScript on 6.x until @typescript-eslint/typescript-estree supports the
+# released TypeScript 7.0 line. Its current peer range accepts TS <6.1 or TS
+# 7.1 prereleases, but excludes the latest stable TS 7.0.2 used by Nuxt i18n's
+# compile-time source analysis. Do not bypass this peer constraint with an override.
 packages:
   - "packages/*"
 
@@ -26,30 +24,7 @@ minimumReleaseAgeExclude:
   # release-age policy; frozen installs in Docker must accept the same lockfile as local installs.
   - "emf-converter@4.11.2"
   - "@nuxt/kit@4.6.0"
-  - "@ai-sdk/gateway@4.0.116"
-  - "@ai-sdk/provider-utils@5.0.62"
-  - "@ai-sdk/provider@4.0.29"
-  - "@lucide/vue@1.59.0"
-  - "@nuxt/kit@4.6.2"
-  - "@nuxt/nitro-server@4.6.2"
-  - "@nuxt/schema@4.6.2"
-  - "@nuxt/vite-builder@4.6.2"
-  - "@nuxt/vite-server@4.6.2"
-  - "@tanstack/virtual-core@3.19.6"
-  - "@tanstack/vue-virtual@3.13.47"
-  - "@turbo/darwin-64@2.11.9"
-  - "@turbo/darwin-arm64@2.11.9"
-  - "@turbo/linux-64@2.11.9"
-  - "@turbo/linux-arm64@2.11.9"
-  - "@turbo/windows-64@2.11.9"
-  - "@turbo/windows-arm64@2.11.9"
-  - "ai@7.0.143"
   - "cssnano@9.9.0"
-  - "dockview-core@8.6.0"
-  - "dockview@8.6.0"
-  - "dockview-vue@8.6.0"
-  - "nuxt@4.6.2"
-  - "turbo@2.11.9"
 
 overrides:
   # Nitro 2 still uses H3 1's event/response APIs; H3 2 requires Nitro 3. Keep the application's
@@ -62,4 +37,4 @@ overrides:
   emf-converter: 4.11.2
   # The plugin's default range remains on KaTeX 0.18. Keep its renderer and our 0.19 CSS/fonts
   # on the same release; the public renderToString API is unchanged by the strict-mode update.
-  "@mdit/plugin-katex>katex": 0.19.0
+  "@mdit/plugin-katex>katex": 0.19.1

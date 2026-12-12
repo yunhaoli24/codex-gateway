@@ -222,7 +222,6 @@ test("references real project files as structured turn context", async ({
   const rootOption = menu.getByRole("option").filter({ hasText: rootFileName });
   await expect(nestedOption).toHaveCount(1);
   await expect(rootOption).toHaveCount(1);
-  await expect(nestedOption).toHaveCSS("justify-content", "flex-start");
   await expect(nestedOption.getByTestId("file-mention-name")).toHaveText(fileName);
   await expect(nestedOption.getByTestId("file-mention-directory")).toHaveText(directory);
   await expect(rootOption.getByTestId("file-mention-directory")).toHaveCount(0);

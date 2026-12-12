@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { EdgeProps } from "@vue-flow/core";
-import { BaseEdge, getSimpleBezierPath } from "@vue-flow/core";
+import type { EdgeProps } from "@xyflow/vue";
+import { BaseEdge, getSimpleBezierPath } from "@xyflow/vue";
 import { computed } from "vue";
 
 const props = defineProps<EdgeProps>();

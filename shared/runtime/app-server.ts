@@ -171,6 +171,7 @@ const codexErrorInfoSchema = z.union([
 export const threadTurnSchema = z
   .object({
     id: z.string().min(1),
+    clientTurnId: z.string().nullable(),
     rootTurnId: z.string().nullable(),
     items: z.array(threadItemSchema),
     itemsView: z.enum(["notLoaded", "summary", "full"]),

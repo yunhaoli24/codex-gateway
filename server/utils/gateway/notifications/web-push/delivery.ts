@@ -1,4 +1,4 @@
-import webPush from "web-push";
+import { sendNotification, WebPushError } from "web-push";
 import { createHash } from "node:crypto";
 import type { ServerNotification } from "~~/shared/types";
 import type { WebPushPayload } from "~~/shared/notifications/web-push";
@@ -17,7 +17,7 @@ export async function deliverWebPushNotification(notification: ServerNotificatio
   const results = await Promise.all(
     subscriptions.map(async (subscription) => {
       try {
-        await webPush.sendNotification(subscription, payload, {
+        await sendNotification(subscription, payload, {
           vapidDetails: { subject: "https://codex.cloudawn.top", ...keys },
           TTL: 60 * 60,
           timeout: 10_000,
@@ -29,7 +29,7 @@ export async function deliverWebPushNotification(notification: ServerNotificatio
         });
         return true;
       } catch (error) {
-        const status = error instanceof webPush.WebPushError ? error.statusCode : null;
+        const status = error instanceof WebPushError ? error.statusCode : null;
         if (status === 404 || status === 410)
           removeWebPushSubscription(userId, subscription.endpoint);
         // Push errors contain the subscription URL and body. Log only the status, never that
