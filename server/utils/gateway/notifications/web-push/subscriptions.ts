@@ -1,4 +1,4 @@
-import webPush from "web-push";
+import { generateVAPIDKeys } from "web-push";
 import { z } from "zod";
 import { gatewayDatabase } from "../../storage/database";
 import { decryptJson, encryptJson, hashToken } from "../../storage/crypto";
@@ -15,7 +15,7 @@ export function webPushKeys() {
   if (row !== undefined) return vapidKeysSchema.parse(decryptJson(String(row.encrypted_keys)));
   // VAPID identity must survive container rebuilds. Generating a key per process invalidates
   // existing browser subscriptions; use the same encrypted SQLite persistence as host secrets.
-  const keys = webPush.generateVAPIDKeys();
+  const keys = generateVAPIDKeys();
   db.prepare("INSERT INTO web_push_keys (id, encrypted_keys) VALUES (1, ?)").run(encryptJson(keys));
   return keys;
 }

@@ -23,11 +23,7 @@ export default defineNuxtConfig({
   css: ["~/assets/css/tailwind.css"],
   modules: ["@pinia/nuxt", "@nuxtjs/device", "@nuxtjs/i18n", "nuxt-echarts", "@vite-pwa/nuxt"],
   pwa: {
-    strategies: "injectManifest",
-    // Nuxt 4 roots relative PWA paths under app/. Keep the worker outside that DOM TS project
-    // and resolve from this config so the production build and E2E layer use the same entry.
-    srcDir: fileURLToPath(new URL("./service-worker", import.meta.url)),
-    filename: "notifications.ts",
+    strategies: "buildSW",
     // The Nuxt module owns registration, updates, and the manifest. Business stores only manage
     // notification permission and account subscriptions through its native runtime hooks.
     manifest: {
@@ -46,7 +42,13 @@ export default defineNuxtConfig({
     },
     // This worker owns push only. Never precache authenticated pages, API replies, or Nuxt
     // bundles: that would introduce another stale-history/cache path alongside the live Gateway.
-    injectManifest: { injectionPoint: undefined, globPatterns: [] },
+    buildSW: {
+      // PWA v2 compiles TypeScript service workers through buildSW and resolves the source
+      // from Nuxt rootDir. The push-only worker intentionally has no precache manifest.
+      swSrc: fileURLToPath(new URL("./service-worker/notifications.ts", import.meta.url)),
+      injectionPoint: undefined,
+      globPatterns: [],
+    },
   },
   echarts: {
     renderer: "canvas",

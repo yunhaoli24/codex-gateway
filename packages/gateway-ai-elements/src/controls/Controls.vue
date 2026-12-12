@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue";
 import { cn } from "@codex-gateway/ui/utils";
-import { Controls as ControlsPrimitive } from "@vue-flow/controls";
+import { Controls as ControlsPrimitive } from "@xyflow/vue";
 import { reactiveOmit } from "@vueuse/core";
-import "@vue-flow/controls/dist/style.css";
 
 const props = defineProps<{
   class?: HTMLAttributes["class"];

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from "vue";
 import { cn } from "@codex-gateway/ui/utils";
-import { Position } from "@vue-flow/core";
-import { NodeToolbar } from "@vue-flow/node-toolbar";
+import { NodeToolbar, Position } from "@xyflow/vue";
 import { reactiveOmit } from "@vueuse/core";
 
 const props = withDefaults(

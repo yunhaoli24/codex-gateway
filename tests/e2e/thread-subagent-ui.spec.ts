@@ -233,9 +233,7 @@ test("sub-agent activity opens workspace tabs with sub-agent timelines", async (
       },
     },
   });
-  await installRealtimeInterruptMock(page, {
-    passThroughNonInterrupt: true,
-  });
+  await installRealtimeInterruptMock(page);
   await subAgentTab(page, "Atlas [explorer]").click();
   await expect(panel.getByText("Sub-agent is still running")).toBeVisible();
   await page.getByRole("button", { name: "停止子代理" }).click();
