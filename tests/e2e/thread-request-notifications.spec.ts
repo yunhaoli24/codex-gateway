@@ -149,7 +149,7 @@ test("app-server error notifications use Sonner without entering the timeline", 
   await expect(chatScrollArea.getByText("retry recovered")).toBeVisible();
 });
 
-test("app-server moderation notifications reveal their summary and details on demand", async ({
+test("app-server moderation notifications are hidden until enabled in Appearance", async ({
   page,
 }) => {
   await openApp(page);
@@ -180,6 +180,13 @@ test("app-server moderation notifications reveal their summary and details on de
 
   const chatScrollArea = page.getByTestId("chat-scroll-area");
   const moderationToggle = chatScrollArea.getByRole("button", { name: /安全审查元数据/ });
+  await expect(moderationToggle).toBeHidden();
+  await page.getByTestId("settings-toggle").click();
+  await page.getByRole("tab", { name: "外观" }).click();
+  const setting = page.getByRole("switch", { name: "显示安全审查元数据" });
+  await expect(setting).not.toBeChecked();
+  await setting.click();
+  await page.getByTestId("settings-close-button").click();
   await expect(moderationToggle).toBeVisible();
   await expect(chatScrollArea.getByText(/flagged=true/)).toBeHidden();
   await moderationToggle.click();
@@ -190,6 +197,12 @@ test("app-server moderation notifications reveal their summary and details on de
   await expect(chatScrollArea.getByText("only visible after expanding details")).toBeVisible();
   await moderationToggle.click();
   await expect(chatScrollArea.getByText(/flagged=true/)).toBeHidden();
+  await page.getByTestId("settings-toggle").click();
+  await page.getByRole("tab", { name: "外观" }).click();
+  await expect(setting).toBeChecked();
+  await setting.click();
+  await page.getByTestId("settings-close-button").click();
+  await expect(moderationToggle).toBeHidden();
 });
 
 test("terminal wait notifications keep compact spacing and reveal the complete command", async ({

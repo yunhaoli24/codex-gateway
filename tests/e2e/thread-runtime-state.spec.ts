@@ -195,24 +195,6 @@ test("opening a cached thread applies terminal events before deriving composer s
   await expect(page.getByText("cached turn is done")).toBeVisible();
   await expect.poll(() => selectedThreadStatusInStore(page)).toBe("completed");
   await expect(page.getByTestId("send-turn-button")).toHaveAttribute("aria-label", "已完成");
-});
-
-test("opening a thread stores browser-local last open selection", async ({ page }) => {
-  await openApp(page);
-  const threadId = "e2e-local-last-open-thread";
-  await installRealtimeThreadSnapshotMock(page, {
-    snapshots: {
-      [threadId]: {
-        thread: { id: threadId, name: "Local Last Open Thread" },
-        history: { thread: { id: threadId, turns: [] } },
-        cwd: "/tmp/e2e",
-        project: defaultGatewayProject(),
-      },
-    },
-  });
-  await seedGatewayThread(page, { cwd: "/tmp/e2e", threadId: null });
-
-  await openThreadInStore(page, { threadId, hostId: 1, cwd: "/tmp/e2e" });
 
   await expect
     .poll(async () => {
@@ -297,7 +279,9 @@ test("live terminal event updates selected thread even when snapshot cursor is a
   await expect(page.getByTestId("send-turn-button")).toHaveAttribute("aria-label", "已完成");
 });
 
-test("context compaction duration survives event replay timing", async ({ page }) => {
+test("shows compaction through turn completion and reports its server duration", async ({
+  page,
+}) => {
   await openApp(page);
   const threadId = "e2e-context-compaction-thread";
   await seedGatewayThread(page, {
@@ -330,6 +314,33 @@ test("context compaction duration survives event replay timing", async ({ page }
     gatewayEventFromNotification({
       id: 402,
       threadId,
+      method: "turn/completed",
+      params: {
+        threadId,
+        turn: appServerTurnFixture({
+          id: "turn-context",
+          status: "completed",
+          items: [
+            {
+              id: "context-compaction",
+              type: "contextCompaction",
+              status: "inProgress",
+              startedAtMs: Date.parse("2026-07-02T10:00:00.000Z"),
+            },
+          ],
+        }),
+      },
+      createdAt: "2026-07-02T10:00:03.000Z",
+    }),
+  );
+  await expect.poll(() => selectedThreadStatusInStore(page)).toBe("running");
+  await expect(page.getByTestId("send-turn-button")).toHaveAttribute("aria-label", "停止生成");
+  await expect(page.getByText("压缩上下文")).toBeVisible();
+  await applyGatewayLiveEvent(
+    page,
+    gatewayEventFromNotification({
+      id: 403,
+      threadId,
       method: "item/completed",
       params: {
         threadId,
@@ -349,47 +360,6 @@ test("context compaction duration survives event replay timing", async ({ page }
   await expect(chatScrollArea.getByText("压缩上下文")).toBeVisible();
   await expect(chatScrollArea.getByText("4.25s")).toBeVisible();
   await expect(chatScrollArea.getByText("0.00s")).toBeHidden();
-});
-
-test("turn completed keeps thread running while context compaction is active", async ({ page }) => {
-  await openApp(page);
-  const threadId = "e2e-context-compaction-active-after-turn";
-  const activeCompactionTurn = appServerTurnFixture({
-    id: "turn-context-active",
-    status: "completed",
-    items: [
-      {
-        id: "context-compaction-active",
-        type: "contextCompaction",
-        status: "inProgress",
-        startedAtMs: Date.parse("2026-07-02T10:00:00.000Z"),
-      },
-    ],
-  });
-
-  await seedGatewayThread(page, {
-    threadId,
-    currentThread: { id: threadId, name: "Active Context After Turn" },
-    history: { thread: { id: threadId, turns: [] } },
-    status: "running",
-  });
-  await applyGatewayLiveEvent(
-    page,
-    gatewayEventFromNotification({
-      id: 410,
-      threadId,
-      method: "turn/completed",
-      params: {
-        threadId,
-        turn: activeCompactionTurn,
-      },
-      createdAt: "2026-07-02T10:00:01.000Z",
-    }),
-  );
-
-  await expect.poll(() => selectedThreadStatusInStore(page)).toBe("running");
-  await expect(page.getByTestId("send-turn-button")).toHaveAttribute("aria-label", "停止生成");
-  await expect(page.getByText("压缩上下文")).toBeVisible();
 });
 
 test("restoring a cached thread uses app-server snapshot state for active context compaction", async ({

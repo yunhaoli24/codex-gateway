@@ -38,6 +38,13 @@ export function deleteRemoteFile(hostId: number, path: string) {
   });
 }
 
+export function deleteRemoteDirectory(hostId: number, rootPath: string, path: string) {
+  return gatewayApi<{ deleted: true }>("/api/remote/directories", {
+    method: "DELETE",
+    query: { hostId, rootPath, path },
+  });
+}
+
 export async function downloadRemoteFile(hostId: number, path: string) {
   const response = await fetchRemoteFile(hostId, path, null);
   if (response.changed === false) {

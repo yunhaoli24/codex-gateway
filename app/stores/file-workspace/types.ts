@@ -1,5 +1,10 @@
 import type { RemoteDirectoryResult } from "~~/shared/types";
 
+export interface RemoteDeleteTarget {
+  path: string;
+  type: "file" | "directory";
+}
+
 export interface FileWorkspaceScope {
   hostId: number;
   threadId: string;

@@ -12,18 +12,32 @@ export interface ThreadTurnSections {
 
 export function buildThreadTurnSections(
   turn: ThreadTimelineTurn,
-  options: { planModeActive: boolean },
+  options: {
+    planModeActive: boolean;
+    showModerationMetadata: boolean;
+    wait: ThreadTimelineItem | null;
+  },
 ): ThreadTurnSections {
   // Codex may complete assistant items with no text or only whitespace between tool calls.
   // Omit those at the row-model boundary: hiding just the component still leaves the virtual
   // row's measured padding behind. Keep the protocol history intact, and retain async questions
   // even when their text is empty. A streaming placeholder appears as soon as content arrives.
-  const items = (Array.isArray(turn.items) ? turn.items : []).filter(
-    (item) =>
+  const items = (Array.isArray(turn.items) ? turn.items : []).filter((item) => {
+    // Filter diagnostics before grouping so they use no virtual row or intermediate-step count.
+    if (
+      !options.showModerationMetadata &&
+      item.type === "appNotification" &&
+      item.method === "turn/moderationMetadata"
+    ) {
+      return false;
+    }
+    return (
       item.type !== "agentMessage" ||
       (typeof item.text === "string" && item.text.trim() !== "") ||
-      asyncQuestionsForItem(item).length > 0,
-  );
+      asyncQuestionsForItem(item).length > 0
+    );
+  });
+  if (options.wait !== null) items.push(options.wait);
   const finalAgentIndex = findFinalAgentIndex(items, turn.status, options.planModeActive);
   const hasFinalAnswer = finalAgentIndex >= 0;
 

@@ -1,25 +1,13 @@
 import { expect, test } from "./fixtures/remote-workspace";
 import { z } from "zod";
 import { authenticatedFetch, openApp, reloadApp } from "./helpers/app";
+import type { Page } from "@playwright/test";
 
-test("requires bearer auth for protected HTTP APIs", async ({ page }) => {
-  await openApp(page);
-  const unauthorized = await page.evaluate(async () => {
-    const response = await fetch("/api/config/export");
-    return {
-      ok: response.ok,
-      status: response.status,
-      body: await response.text().catch(() => ""),
-    };
-  });
-  expect(unauthorized.ok).toBe(false);
-  expect(unauthorized.status).toBe(401);
-
-  const config = await authenticatedFetch(page, { url: "/api/config/export" }, (value) =>
-    z.object({ version: z.number().int() }).loose().parse(value),
-  );
-  expect(config.version).toBe(2);
-});
+async function selectLanguage(page: Page, language: string) {
+  await page.getByRole("tab", { name: /^(外观|Appearance|Darstellung)$/ }).click();
+  await page.getByRole("combobox").first().click();
+  await page.getByRole("option", { name: language, exact: true }).click();
+}
 
 test("defaults to Chinese and remembers language changes across reloads and tabs", async ({
   page,
@@ -28,29 +16,25 @@ test("defaults to Chinese and remembers language changes across reloads and tabs
   await expect(page.getByText("设置")).toBeVisible();
   await page.getByTestId("settings-toggle").click();
   await expect(page.getByTestId("settings-close-button")).toHaveAccessibleName("关闭");
-  await page.getByRole("tab", { name: "外观" }).click();
-  await page.getByRole("combobox").first().click();
-  await page.getByRole("option", { name: "English" }).click();
-  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Appearance" })).toBeVisible();
-  await expect(page.getByTestId("settings-close-button")).toHaveAccessibleName("Close");
-
-  await reloadApp(page);
-  await expect(page.getByTestId("settings-toggle")).toHaveText("Settings");
-
-  const secondPage = await page.context().newPage();
-  await openApp(secondPage, { resetConfig: false });
-  await expect(secondPage.getByTestId("settings-toggle")).toHaveText("Settings");
-  await secondPage.close();
-
-  await page.getByTestId("settings-toggle").click();
-  await page.getByRole("tab", { name: "Appearance" }).click();
-  await page.getByRole("combobox").first().click();
-  await page.getByRole("option", { name: "中文" }).click();
-  await expect(page.getByRole("heading", { name: "设置" })).toBeVisible();
-
-  await reloadApp(page);
-  await expect(page.getByTestId("settings-toggle")).toHaveText("设置");
+  for (const [language, heading, appearance, close] of [
+    ["English", "Settings", "Appearance", "Close"],
+    ["Deutsch", "Einstellungen", "Darstellung", "Schließen"],
+    ["中文", "设置", "外观", "关闭"],
+  ] as const) {
+    await test.step(language, async () => {
+      await selectLanguage(page, language);
+      await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+      await expect(page.getByRole("tab", { name: appearance, exact: true })).toBeVisible();
+      await expect(page.getByTestId("settings-close-button")).toHaveAccessibleName(close);
+      await reloadApp(page);
+      await expect(page.getByTestId("settings-toggle")).toHaveText(heading);
+      const secondPage = await page.context().newPage();
+      await openApp(secondPage, { resetConfig: false });
+      await expect(secondPage.getByTestId("settings-toggle")).toHaveText(heading);
+      await secondPage.close();
+    });
+    if (language !== "中文") await page.getByTestId("settings-toggle").click();
+  }
 });
 
 test("ignores an unsupported saved interface language", async ({ page }) => {
@@ -59,33 +43,6 @@ test("ignores an unsupported saved interface language", async ({ page }) => {
   });
   await openApp(page);
   await expect(page.getByTestId("settings-toggle")).toHaveText("设置");
-});
-
-test("switches to German and remembers the choice across reloads and new tabs", async ({
-  page,
-}) => {
-  await openApp(page, { interceptRealtime: false });
-  await page.getByTestId("settings-toggle").click();
-  await page.getByRole("tab", { name: "外观", exact: true }).click();
-  await page.getByRole("combobox").first().click();
-  await page.getByRole("option", { name: "Deutsch", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Einstellungen", exact: true })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Darstellung", exact: true })).toBeVisible();
-  await expect(page.getByTestId("settings-close-button")).toHaveAccessibleName("Schließen");
-
-  await reloadApp(page);
-  await expect(page.getByTestId("settings-toggle")).toHaveText("Einstellungen");
-  const secondPage = await page.context().newPage();
-  await openApp(secondPage, { resetConfig: false, interceptRealtime: false });
-  await expect(secondPage.getByTestId("settings-toggle")).toHaveText("Einstellungen");
-  await secondPage.close();
-
-  await page.getByTestId("settings-toggle").click();
-  await page.getByRole("tab", { name: "Darstellung", exact: true }).click();
-  await page.getByRole("combobox").first().click();
-  await page.getByRole("option", { name: "English", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
-  await expect(page.getByTestId("settings-close-button")).toHaveAccessibleName("Close");
 });
 
 test("updates existing host connection details when the interface language changes", async ({
@@ -126,46 +83,57 @@ test("updates existing host connection details when the interface language chang
   await expect(status).not.toContainText("Connected to Codex");
 });
 
-for (const translation of [
-  {
-    language: "English",
-    placeholder: "Ask for follow-up changes",
-    title: "Turn ended",
-    body: "The conversation on",
-  },
-  {
-    language: "Deutsch",
-    placeholder: "Weitere Änderungswünsche eingeben",
-    title: "Durchgang beendet",
-    body: "Status der Unterhaltung auf",
-  },
-]) {
-  test(`translates a real turn completion notification into ${translation.language}`, async ({
-    page,
-    remoteWorkspace,
-  }) => {
-    await openApp(page, { interceptRealtime: false });
-    const { host, project } = await remoteWorkspace.provision({
-      hostName: `notification-translation-${Date.now()}`,
-    });
-    await remoteWorkspace.startThread(project.remotePath);
-    await page.getByTestId("settings-toggle").click();
-    await page.getByRole("tab", { name: "外观", exact: true }).click();
-    await page.getByRole("combobox").first().click();
-    await page.getByRole("option", { name: translation.language, exact: true }).click();
-    await page.getByTestId("settings-close-button").click();
-    await page.getByPlaceholder(translation.placeholder).fill("Reply with: translation-ready");
-    await page.getByTestId("send-turn-button").click();
-    const notification = page.locator("[data-sonner-toast]").filter({ hasText: translation.title });
-    await expect(notification).toBeVisible({ timeout: 180_000 });
-    await expect(notification).toContainText(host.name);
-    await expect(notification).toContainText(translation.body);
-    await expect(notification).not.toContainText("会话状态");
+test("translates completion notifications as the conversation language changes", async ({
+  page,
+  remoteWorkspace,
+}) => {
+  test.setTimeout(420_000);
+  await openApp(page, { interceptRealtime: false });
+  const { host, project } = await remoteWorkspace.provision({
+    hostName: `notification-translation-${Date.now()}`,
   });
-}
+  await remoteWorkspace.startThread(project.remotePath);
+  for (const translation of [
+    {
+      language: "English",
+      placeholder: "Ask for follow-up changes",
+      title: "Turn ended",
+      body: "The conversation on",
+    },
+    {
+      language: "Deutsch",
+      placeholder: "Weitere Änderungswünsche eingeben",
+      title: "Durchgang beendet",
+      body: "Status der Unterhaltung auf",
+    },
+  ]) {
+    await test.step(translation.language, async () => {
+      await page.getByTestId("settings-toggle").click();
+      await selectLanguage(page, translation.language);
+      await page.getByTestId("settings-close-button").click();
+      await page.getByPlaceholder(translation.placeholder).fill("Reply with: translation-ready");
+      await page.getByTestId("send-turn-button").click();
+      const notification = page
+        .locator("[data-sonner-toast]")
+        .filter({ hasText: translation.title });
+      await expect(notification).toBeVisible({ timeout: 180_000 });
+      await expect(notification).toContainText(host.name);
+      await expect(notification).toContainText(translation.body);
+      await expect(notification).not.toContainText("会话状态");
+    });
+  }
+});
 
 test("returns to login when the current session is revoked", async ({ page }) => {
   await openApp(page);
+  await test.step("config export requires a valid session", async () => {
+    const response = await page.request.get("/api/config/export");
+    expect(response.status()).toBe(401);
+    const config = await authenticatedFetch(page, { url: "/api/config/export" }, (value) =>
+      z.object({ version: z.number().int() }).loose().parse(value),
+    );
+    expect(config.version).toBe(2);
+  });
   const token = await page.evaluate(() => localStorage.getItem("codex-gateway-auth-token"));
   expect(token).toBeTruthy();
 

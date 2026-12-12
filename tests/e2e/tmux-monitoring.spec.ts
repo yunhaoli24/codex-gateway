@@ -3,28 +3,6 @@ import { configureBarkNotifications, useBarkReceiver } from "./helpers/bark";
 import { openApp, reloadApp } from "./helpers/app";
 import { execRemoteSsh, type RemoteCodexEnv } from "./helpers/remote-codex";
 
-test("shows no sessions when the remote tmux socket does not exist", async ({
-  page,
-  remoteWorkspace,
-}) => {
-  const { remote } = remoteWorkspace;
-  await execRemoteSsh(
-    remote,
-    'tmux kill-server >/dev/null 2>&1 || true\ntest ! -e "/tmp/tmux-$(id -u)/default"',
-  );
-
-  await openApp(page);
-  const { host, project } = await remoteWorkspace.provision({
-    hostName: `tmux-empty-host-${Date.now()}`,
-  });
-  await remoteWorkspace.startThread(project.remotePath);
-  await page.getByTestId("open-tmux-button").click();
-  const hostNode = page.getByTestId(`tmux-host-node-${host.id}`);
-  await expect(hostNode).toBeVisible();
-  await expect(hostNode.getByText("远端没有可用的 tmux session")).toBeVisible();
-  await expect(hostNode).not.toContainText("error connecting");
-});
-
 test("monitors a real tmux pane, persists it, and notifies once when it returns to shell", async ({
   page,
   remoteWorkspace,
@@ -39,11 +17,32 @@ test("monitors a real tmux pane, persists it, and notifies once when it returns 
   const explicitShellSessionName = `explicit-shell-${suffix}`;
   const outputMarker = `tmux-preview-${suffix}`;
   const hostName = `tmux-monitor-host-${suffix}`;
+  await execRemoteSsh(
+    remote,
+    'tmux kill-server >/dev/null 2>&1 || true\ntest ! -e "/tmp/tmux-$(id -u)/default"',
+  );
+  await openApp(page);
+  const legacySessionRequests: string[] = [];
+  page.on("request", (request) => {
+    if (/\/api\/hosts\/\d+\/tmux\/sessions(?:\?|$)/.test(request.url()))
+      legacySessionRequests.push(request.url());
+  });
+  await configureBarkNotifications(page, bark.url, bark.deviceKey);
+  const { host, project } = await remoteWorkspace.provision({ hostName });
+  await remoteWorkspace.startThread(project.remotePath);
 
+  await page.getByTestId("open-tmux-button").click();
+  const panel = page.getByTestId("tmux-monitor-panel");
+  await expect(panel).toBeVisible();
+  const hostNode = panel.getByTestId(`tmux-host-node-${host.id}`);
+  await expect(hostNode).toBeVisible();
+  await test.step("no sessions before the first tmux server starts", async () => {
+    await expect(hostNode.getByText("远端没有可用的 tmux session")).toBeVisible();
+    await expect(hostNode).not.toContainText("error connecting");
+  });
   await execRemoteSsh(
     remote,
     `
-tmux kill-server >/dev/null 2>&1 || true
 tmux new-session -d -s ${shellQuote(sessionName)} -n model
 tmux send-keys -t ${shellQuote(`${sessionName}:0.0`)} ${shellQuote(`for i in $(seq 1 200); do printf 'training-line-%s\\n' "$i"; done; printf '${outputMarker}\\n'; sleep 300`)} Enter
 tmux new-session -d -s ${shellQuote(idleSessionName)} -n shell
@@ -65,27 +64,12 @@ done
 `,
   );
 
-  await openApp(page);
-  const legacySessionRequests: string[] = [];
-  page.on("request", (request) => {
-    if (/\/api\/hosts\/\d+\/tmux\/sessions(?:\?|$)/.test(request.url()))
-      legacySessionRequests.push(request.url());
-  });
-  await configureBarkNotifications(page, bark.url, bark.deviceKey);
-  const { host, project } = await remoteWorkspace.provision({ hostName });
-  await remoteWorkspace.startThread(project.remotePath);
-
-  await page.getByTestId("open-tmux-button").click();
-  const panel = page.getByTestId("tmux-monitor-panel");
-  await expect(panel).toBeVisible();
-  const hostNode = panel.getByTestId(`tmux-host-node-${host.id}`);
-  await expect(hostNode).toBeVisible();
   const runningPane = panel.getByTestId(`tmux-pane-${sessionName}-0-0`);
   const idlePane = panel.getByTestId(`tmux-pane-${idleSessionName}-0-0`);
   const backgroundPane = panel.getByTestId(`tmux-pane-${backgroundSessionName}-0-0`);
   const directPane = panel.getByTestId(`tmux-pane-${directSessionName}-0-0`);
   const explicitShellPane = panel.getByTestId(`tmux-pane-${explicitShellSessionName}-0-0`);
-  await expect(runningPane).toContainText("sleep");
+  await expect(runningPane).toContainText("sleep", { timeout: 30_000 });
   await expect(idlePane.getByRole("button", { name: "已回到 Shell" })).toBeDisabled();
   // A background job leaves bash in the foreground but still owns the pane TTY. It must not
   // be conflated with the genuinely idle shell above.
