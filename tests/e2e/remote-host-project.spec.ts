@@ -66,19 +66,6 @@ test("new threads display and inherit the remote Codex defaults", async ({
   await installRealtimeSocketProbe(page);
   await openApp(page);
   const { remote } = remoteWorkspace;
-  const config = await execRemoteSsh(
-    remote,
-    `awk -F ' *= *' '/^model = / { gsub(/"/, "", $2); print "model=" $2 } /^model_reasoning_effort = / { gsub(/"/, "", $2); print "effort=" $2 }' "\${CODEX_HOME:-$HOME/.codex}/config.toml"`,
-  );
-  const parsedConfig: Record<string, string> = {};
-  for (const line of config.stdout.trim().split("\n")) {
-    const separator = line.indexOf("=");
-    if (separator < 1) continue;
-    parsedConfig[line.slice(0, separator)] = line.slice(separator + 1);
-  }
-  const configured = z
-    .object({ model: z.string().min(1), effort: z.string().min(1) })
-    .parse(parsedConfig);
 
   const { project } = await remoteWorkspace.provision({
     hostName: `remote-defaults-${Date.now()}`,
@@ -96,15 +83,13 @@ test("new threads display and inherit the remote Codex defaults", async ({
 
   const picker = page.getByTestId("model-select");
   await expect(picker).not.toContainText(/主机默认|Codex 默认/);
-  await expect(picker).toContainText(effortDisplayLabel(configured.effort));
+  await expect(picker).toContainText("中");
   await picker.click();
-  const configuredModelOption = page.getByTestId(`model-option-${configured.model}`);
+  const configuredModelOption = page.getByTestId(`model-option-${remote.testModel}`);
   await expect(configuredModelOption).toBeVisible();
   const configuredModelLabel = (await configuredModelOption.innerText()).trim();
   await expect(page.getByTestId("model-option-host-default")).toContainText(configuredModelLabel);
-  await expect(page.getByTestId("effort-option-default")).toContainText(
-    effortDisplayLabel(configured.effort),
-  );
+  await expect(page.getByTestId("effort-option-default")).toContainText("中");
   await page.getByTestId("model-selector-close").click();
 
   const threadStart = z
@@ -755,17 +740,4 @@ function timestampForRolloutFile(date: Date) {
 
 function shellQuote(value: string) {
   return `'${value.replaceAll("'", "'\\''")}'`;
-}
-
-function effortDisplayLabel(value: string) {
-  const labels: Record<string, string> = {
-    none: "无",
-    minimal: "最低",
-    low: "低",
-    light: "低",
-    medium: "中",
-    high: "高",
-    xhigh: "极高",
-  };
-  return labels[value] ?? value;
 }

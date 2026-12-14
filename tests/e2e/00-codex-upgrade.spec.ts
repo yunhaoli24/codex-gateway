@@ -213,7 +213,7 @@ printf 'interrupted upload resumed and verified\\n'
   // Refresh before starting the product flow with the surviving host.
   await reloadApp(page);
   const project = await addRemoteProject(page, remote, host.id, `upgrade-project-${Date.now()}`);
-  const threadId = await startRemoteThreadFromProjectMenu(page, remote, project.remotePath);
+  const threadId = await startRemoteThreadFromProjectMenu(page, project.remotePath);
   const marker = `E2E 升级后发送 ${Date.now()}`;
   await sendTextTurn(page, marker, { hostId: host.id, threadId, cwd: remote.projectPath });
   await expect(page.getByTestId("chat-scroll-area").getByText(marker)).toBeVisible({

@@ -218,11 +218,7 @@ export async function addRemoteProject(
   return project;
 }
 
-export async function startRemoteThreadFromProjectMenu(
-  page: Page,
-  remote: RemoteCodexEnv,
-  cwd: string,
-) {
+export async function startRemoteThreadFromProjectMenu(page: Page, cwd: string) {
   const previousThreadId = new URL(page.url()).searchParams.get("threadId");
   await page.getByTestId(`project-button-${cwd}`).click({ button: "right" });
   await page.getByRole("menuitem", { name: /新建/ }).click();
@@ -232,15 +228,6 @@ export async function startRemoteThreadFromProjectMenu(
   const threadId = await waitForSelectedThreadId(page, previousThreadId);
   await expect(page.getByPlaceholder("输入后续修改要求")).toBeEnabled();
   await expect(page.getByTestId(`thread-button-${threadId}`)).toBeVisible({ timeout: 30_000 });
-  if (remote.testModel !== undefined && remote.testModel !== "") {
-    await page.evaluate(async (model) => {
-      const composer = window.__codexGatewayE2e?.composer;
-      if (!composer) {
-        throw new Error("Unable to locate gateway composer Pinia store");
-      }
-      await composer.saveSelectedThreadSettings({ model });
-    }, remote.testModel);
-  }
   return threadId;
 }
 

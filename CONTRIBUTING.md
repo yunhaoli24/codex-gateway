@@ -72,6 +72,10 @@ pnpm test:e2e
 
 The E2E suite builds production Nuxt and runs the app and browsers in separate containers. SSH targets cover standalone installation, npm migration and keyboard-interactive MFA. Configure a working Codex account/model for agent-output tests; a valid SSH fixture alone cannot generate model responses.
 
+For isolation, point `E2E_CODEX_HOME` at a dedicated test account directory (default `~/.codex`). The runner mounts it read-only and copies `auth.json`, the selected top-level provider configuration and any referenced home-relative model catalog into disposable fixtures. It generates a fresh config with medium reasoning and `E2E_CODEX_MODEL` (default `gpt-6-luna`). Model calls use real quota. The reconnect scenario needs a second model in the catalog, and the Plan notification scenario uses `gpt-6-astra` for asynchronous questions.
+
+Bark sends to the local Docker receiver. Web Push uses Chromium's external push service. Run `pnpm test:e2e --grep @web-push` to diagnose that path separately. The full suite includes it.
+
 Prefer tests that operate through visible browser controls and real SSH/Codex behavior. Reuse existing cases for related assertions; do not manufacture a second WebSocket or mock protocol events to bypass the user path. Keep logs/traces useful on failure and remove temporary diagnostics after investigation.
 
 For documentation-only changes, verify commands, links, bilingual consistency and `git diff --check`; a production build or E2E run is unnecessary. Include what was verified and any remaining limitations in the PR.

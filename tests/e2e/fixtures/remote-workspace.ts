@@ -64,8 +64,7 @@ export const test = base.extend<RemoteWorkspaceTestFixtures, RemoteWorkspaceWork
       remote: remoteCodexEnvironment,
       addHost,
       addProject,
-      startThread: async (cwd) =>
-        await startRemoteThreadFromProjectMenu(page, remoteCodexEnvironment, cwd),
+      startThread: async (cwd) => await startRemoteThreadFromProjectMenu(page, cwd),
       sendImageTurn: async (targetPage, params) =>
         await sendImageTurnThroughGateway(targetPage, remoteCodexEnvironment, params),
       async provision(options = {}) {
