@@ -13,7 +13,7 @@ import {
 import { sendSteerText, sendTextTurn } from "./helpers/remote-codex";
 import { AGENT_OUTPUT_TIMEOUT_MS } from "./helpers/timeouts";
 
-test.describe.configure({ mode: "serial" });
+import { prepareOutputCommand } from "./helpers/output-command";
 
 test("opens a running conversation in a fresh mobile browser and receives its live completion", async ({
   browser,
@@ -25,13 +25,11 @@ test("opens a running conversation in a fresh mobile browser and receives its li
   const { project } = await remoteWorkspace.provision();
   await remoteWorkspace.startThread(project.remotePath);
   const marker = `mobile-live-${Date.now()}`;
+  const script = await prepareOutputCommand(remoteWorkspace.remote, "live", marker);
   await page
     .getByPlaceholder("输入后续修改要求")
     .fill(
-      [
-        `执行下面的命令，然后只回复 ${marker}。不要读取输出文件。`,
-        `head -c 300000 /dev/zero | tr '\\0' x; printf '\\n${marker}-tail\\n'; sleep 45`,
-      ].join("\n"),
+      `原样执行一次 bash ${script}，保留标准输出，不要重定向或使用管道。完成后只回复 ${marker}。`,
     );
   await page.getByTestId("send-turn-button").click();
   await expect(page.getByTestId("command-status-running")).toBeVisible({
@@ -68,7 +66,7 @@ test("opens a running conversation in a fresh mobile browser and receives its li
       .locator("[data-row-key]")
       .filter({
         has: mobilePage.getByTestId("command-status-completed"),
-        hasText: "head -c 300000",
+        hasText: script,
       })
       .last();
     await revealVirtualizedChatLocator(mobilePage, command);
@@ -96,7 +94,13 @@ test("refreshes thread settings after a disconnected browser reconnects", async 
     hostName: `settings-reconnect-${Date.now()}`,
   });
   const threadId = await remoteWorkspace.startThread(project.remotePath);
-  await expect(page.getByTestId("model-select")).toContainText(/gpt-6-luna/i);
+  const modelPicker = page.getByTestId("model-select");
+  await modelPicker.click();
+  const current = page.getByTestId(`model-option-${remoteWorkspace.remote.testModel}`);
+  await expect(current).toBeVisible();
+  const originalLabel = (await current.innerText()).trim();
+  await page.getByTestId("model-selector-close").click();
+  await expect(modelPicker).toContainText(originalLabel);
 
   const secondContext = await browser.newContext({
     storageState: await page.context().storageState(),
@@ -108,23 +112,28 @@ test("refreshes thread settings after a disconnected browser reconnects", async 
     await expect
       .poll(async () => currentSelectedThreadId(secondPage), { timeout: 30_000 })
       .toBe(threadId);
-    await expect(secondPage.getByTestId("model-select")).toContainText(/gpt-6-luna/i);
+    await expect(secondPage.getByTestId("model-select")).toContainText(originalLabel);
 
     await page.getByTestId("model-select").click();
-    await page.getByTestId("model-option-gpt-5.6-sol").click();
+    const next = page
+      .getByTestId(/^model-option-(?!host-default$)/)
+      .filter({ hasNotText: originalLabel })
+      .first();
+    const nextLabel = (await next.innerText()).trim();
+    await next.click();
     await page.getByTestId("model-selector-close").click();
-    await expect(page.getByTestId("model-select")).toContainText(/gpt-5\.6-sol/i);
+    await expect(page.getByTestId("model-select")).toContainText(nextLabel);
 
     // Model changes made in another client must be recovered when a user returns to a background
     // tab, not only after its WebSocket reconnects.
     await triggerRealtimeResume(secondPage);
-    await expect(secondPage.getByTestId("model-select")).toContainText(/gpt-5\.6-sol/i);
+    await expect(secondPage.getByTestId("model-select")).toContainText(nextLabel);
 
     const reconnectMessageOffset = await realtimeClientMessageCount(secondPage);
     await closeRealtimeSockets(secondPage);
     await expect.poll(() => activeRealtimeSocketCount(secondPage), { timeout: 30_000 }).toBe(1);
     await waitForRealtimeClientMessage(secondPage, "thread.subscribe", reconnectMessageOffset);
-    await expect(secondPage.getByTestId("model-select")).toContainText(/gpt-5\.6-sol/i);
+    await expect(secondPage.getByTestId("model-select")).toContainText(nextLabel);
   } finally {
     await secondContext.close();
   }

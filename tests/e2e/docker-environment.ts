@@ -1,4 +1,6 @@
-import { copyFile, cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { parse, stringify } from "smol-toml";
+import { z } from "zod";
 import { Socket } from "node:net";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -163,7 +165,7 @@ async function prepareRemoteCodexHome(env: RemoteEnv) {
     firstNonEmptyString([process.env.E2E_CODEX_HOME, process.env.CODEX_HOME]) ??
     join(homedir(), ".codex");
   const codexHome = join(runtimeDir, "codex-home");
-  await prepareCodexHome(sourceCodexHome, codexHome);
+  await prepareCodexHome(sourceCodexHome, codexHome, env.testModel);
 
   const connection = await connectTestSsh({ ...env, keyboardInteractiveCode: env.mfaCode });
   try {
@@ -279,36 +281,49 @@ async function uploadFile(sftp: import("ssh2").SFTPWrapper, localPath: string, r
 
 export { envFile, mfaEnvFile, upgradeEnvFile };
 
-async function prepareCodexHome(sourceCodexHome: string, codexHome: string) {
-  await rm(codexHome, { recursive: true, force: true });
-  await mkdir(codexHome, { recursive: true });
-  await Promise.all([
-    copyOptional(join(sourceCodexHome, "auth.json"), join(codexHome, "auth.json")),
-    copyOptional(join(sourceCodexHome, "config.toml"), join(codexHome, "config.toml")),
-    copyOptional(join(sourceCodexHome, "version.json"), join(codexHome, "version.json")),
-    // config.toml may reference CODEX_HOME-relative catalogs. Copy them with the config so the
-    // real app-server does not fall back to invalid defaults inside the isolated SSH fixtures.
-    copyOptionalDirectory(
-      join(sourceCodexHome, "model-catalogs"),
-      join(codexHome, "model-catalogs"),
-    ),
-  ]);
+// Keep the real transport and login but isolate the SSH fixtures from personal
+// instructions, MCP credentials, feature flags, workspace trust and model preferences.
+async function prepareCodexHome(source: string, target: string, model: string) {
+  await rm(target, { recursive: true, force: true });
+  await mkdir(target, { recursive: true, mode: 0o700 });
+  const raw = await readFile(join(source, "config.toml"), "utf8").catch((error: unknown) => {
+    if (nodeErrorCode(error) === "ENOENT") return "";
+    throw error;
+  });
+  const settings = z
+    .object({
+      model_provider: z.string().optional(),
+      model_providers: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
+      openai_base_url: z.string().optional(),
+      model_catalog_json: z.string().optional(),
+    })
+    .parse(parse(raw));
+  const provider = settings.model_provider;
+  const definition = provider === undefined ? undefined : settings.model_providers?.[provider];
+  const config: Record<string, unknown> = {
+    model,
+    model_reasoning_effort: "medium",
+    approval_policy: "never",
+    sandbox_mode: "danger-full-access",
+  };
+  if (provider !== undefined) {
+    config.model_provider = provider;
+    if (definition !== undefined) config.model_providers = { [provider]: definition };
+  }
+  if (settings.openai_base_url !== undefined) config.openai_base_url = settings.openai_base_url;
+  if (settings.model_catalog_json !== undefined) {
+    const catalog = join(source, settings.model_catalog_json);
+    config.model_catalog_json = "catalog.json";
+    await copyFile(catalog, join(target, "catalog.json"));
+  }
+  await writeFile(join(target, "config.toml"), stringify(config), { mode: 0o600 });
+  await copyOptional(join(source, "auth.json"), join(target, "auth.json"));
 }
 
 async function copyOptional(source: string, target: string) {
   try {
     await mkdir(dirname(target), { recursive: true });
     await copyFile(source, target);
-  } catch (error: unknown) {
-    if (nodeErrorCode(error) !== "ENOENT") {
-      throw error;
-    }
-  }
-}
-
-async function copyOptionalDirectory(source: string, target: string) {
-  try {
-    await cp(source, target, { recursive: true });
   } catch (error: unknown) {
     if (nodeErrorCode(error) !== "ENOENT") {
       throw error;
