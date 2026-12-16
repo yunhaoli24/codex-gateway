@@ -320,16 +320,19 @@ test("scrolls through all folders in the Add Project dialog", async ({ page, rem
     (_, index) => `folder-${String(index + 1).padStart(2, "0")}`,
   );
   const lastName = "folder-30";
-  await execRemoteSsh(
-    remote,
-    `mkdir -p -- ${folders.map((name) => shellQuote(`${parent}/${name}`)).join(" ")}`,
-  );
+  const lastPath = `${parent}/${lastName}`;
+  const nestedPath = `${lastPath}/nested`;
+  const paths = [...folders.map((name) => `${parent}/${name}`), `${nestedPath}/leaf`];
+  await execRemoteSsh(remote, `mkdir -p -- ${paths.map(shellQuote).join(" ")}`);
 
   await page.getByTestId(`host-button-${id}`).click({ button: "right" });
   await page.getByRole("menuitem", { name: /添加项目|Add project/ }).click();
   const dialog = page.getByRole("dialog");
+  const browsePath = dialog.getByTestId("project-browse-path-input");
+  const projectName = dialog.getByTestId("project-name-input");
+  const projectPath = dialog.getByTestId("project-path-input");
   const browse = dialog.getByRole("button", { name: /浏览|Browse/ });
-  await dialog.getByTestId("project-browse-path-input").fill(parent);
+  await browsePath.fill(parent);
   await browse.click();
   const folderButtons = dialog.getByRole("button", { name: /^folder-\d\d$/ });
   const lastFolder = folderButtons.last();
@@ -340,8 +343,23 @@ test("scrolls through all folders in the Add Project dialog", async ({ page, rem
   await expect(lastFolder).toBeInViewport();
   await expect(browse).toBeInViewport();
   await lastFolder.click();
-  await expect(dialog.getByTestId("project-name-input")).toHaveValue(lastName);
-  await expect(dialog.getByTestId("project-path-input")).toHaveValue(`${parent}/${lastName}`);
+  await expect(projectName).toHaveValue(lastName);
+  await expect(projectPath).toHaveValue(lastPath);
+  const nestedFolder = dialog.getByRole("button", { name: "nested", exact: true });
+  await expect(nestedFolder).toBeHidden();
+
+  await lastFolder.dblclick();
+  await expect(nestedFolder).toBeVisible();
+  await expect(browsePath).toHaveValue(lastPath);
+
+  await nestedFolder.press("Space");
+  await expect(projectName).toHaveValue("nested");
+  await projectName.fill("Custom project");
+  await nestedFolder.press("Enter");
+  await expect(dialog.getByRole("button", { name: "leaf", exact: true })).toBeVisible();
+  await expect(browsePath).toHaveValue(nestedPath);
+  await expect(projectPath).toHaveValue(nestedPath);
+  await expect(projectName).toHaveValue("Custom project");
   await expect(dialog.getByTestId("add-project-button")).toBeInViewport();
 });
 

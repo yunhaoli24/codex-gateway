@@ -564,6 +564,7 @@
     "errorProxyNone": "none",
     "addProject": "Add project",
     "addProjectDescription": "Choose a remote working directory on {host}. Directory groups come from Codex conversations.",
+    "projectDirectoryNavigationHint": "Click a folder to select it. Double-click or press Enter to open it.",
     "projectName": "Project name",
     "remotePath": "Remote path",
     "knownProjects": "Known projects",

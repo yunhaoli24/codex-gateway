@@ -564,6 +564,7 @@
     "errorProxyNone": "未使用",
     "addProject": "添加项目",
     "addProjectDescription": "选择 {host} 的远端工作目录。目录分组由 Codex 对话生成。",
+    "projectDirectoryNavigationHint": "单击选择文件夹，双击或按 Enter 进入文件夹。",
     "projectName": "项目名",
     "remotePath": "远端目录",
     "knownProjects": "已保存项目",
