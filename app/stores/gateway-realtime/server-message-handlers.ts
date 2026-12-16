@@ -39,6 +39,9 @@ export function createRealtimeServerMessageDispatcher(ctx: RealtimeServerMessage
         const navigation = useGatewayNavigationStore();
         if (navigation.selectedHostId === hostId) void navigation.listThreads();
       })
+      .with({ type: "thread.removed" }, ({ hostId, threadId }) =>
+        gatewayDomainEvents.emit("thread-removed", { hostId, threadId }),
+      )
       .with({ type: "thread.event" }, thread["thread.event"])
       .with({ type: "thread.runtime.snapshot" }, thread["thread.runtime.snapshot"])
       .with({ type: "thread.runtime.updated" }, thread["thread.runtime.updated"])
@@ -84,9 +87,6 @@ export function createRealtimeServerMessageDispatcher(ctx: RealtimeServerMessage
       .with({ type: "ready" }, () => handleReady(ctx))
       .with({ type: "config.pinnedThreads.changed" }, () =>
         gatewayDomainEvents.emit("pinned-threads-invalidated"),
-      )
-      .with({ type: "thread.removed" }, ({ hostId, threadId }) =>
-        gatewayDomainEvents.emit("thread-removed", { hostId, threadId }),
       )
       .with({ type: "error" }, (error) => handleRealtimeError(ctx, error))
       .with({ type: "pong" }, ({ nonce }) => ctx.acknowledgePong(nonce))

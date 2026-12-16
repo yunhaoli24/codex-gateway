@@ -460,14 +460,6 @@ export const realtimeServerMessageSchema: z.ZodType<RealtimeServerMessage> = z.d
       .object({ type: z.literal("notification.published"), notification: notificationSchema })
       .strict(),
     z.object({ type: z.literal("config.pinnedThreads.changed") }).strict(),
-    z.object({ type: z.literal("thread.removed"), ...threadScopeFields }).strict(),
-    z
-      .object({
-        type: z.literal("thread.removal.accepted"),
-        ...requestIdField,
-        ...threadScopeFields,
-      })
-      .strict(),
     z
       .object({
         type: z.literal("thread.runtime.snapshot"),
@@ -631,6 +623,14 @@ export const realtimeServerMessageSchema: z.ZodType<RealtimeServerMessage> = z.d
         ...requestIdField,
         ...threadScopeFields,
         ...threadOpenResultFields,
+      })
+      .strict(),
+    z.object({ type: z.literal("thread.removed"), ...threadScopeFields }).strict(),
+    z
+      .object({
+        type: z.literal("thread.removal.accepted"),
+        ...requestIdField,
+        ...threadScopeFields,
       })
       .strict(),
     z
