@@ -48,8 +48,8 @@ export function authenticatePeer(
     notificationUnsubscribe: notificationRealtimeEvents.subscribe(user.id, (notification) => {
       sendRealtimePeerMessage(peer, { type: "notification.published", notification });
     }),
-    pinnedThreadsUnsubscribe: pinnedThreadEvents.subscribe(user.id, () => {
-      sendRealtimePeerMessage(peer, { type: "config.pinnedThreads.changed" });
+    pinnedThreadsUnsubscribe: pinnedThreadEvents.subscribe(user.id, (type) => {
+      sendRealtimePeerMessage(peer, { type });
     }),
     threadSectionsUnsubscribe: threadSectionEvents.subscribe(
       user.id,

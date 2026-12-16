@@ -15,6 +15,10 @@ export const pinnedThreadSchema = z
   })
   .strict();
 
+export const projectVisibilitySchema = z
+  .object({ hostId: z.number().int().positive(), cwd: z.string().trim().min(1) })
+  .strict();
+
 export const notificationSettingsSchema = z
   .object({
     webPush: z.object({ enabled: z.boolean() }).strict().default({ enabled: false }),
@@ -51,6 +55,7 @@ export const gatewayConfigSchema = z
       )
       .default([]),
     pinnedThreads: z.array(pinnedThreadSchema).default([]),
+    hiddenProjects: z.array(projectVisibilitySchema).default([]),
     notifications: notificationSettingsSchema.default({
       webPush: { enabled: false },
       bark: {
@@ -68,6 +73,7 @@ export function parseGatewayConfig(body: unknown): GatewayConfig {
   const timestamp = new Date().toISOString();
   return {
     version: 2,
+    hiddenProjects: input.hiddenProjects,
     hosts: input.hosts.map((host) => ({
       id: host.id,
       name: host.name.trim(),

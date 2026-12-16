@@ -146,6 +146,7 @@ watch(
           :long-press-handlers="controller.longPressHandlers"
           @select="controller.selectProject(project, $event)"
           @start-thread="controller.startThreadInProject(project)"
+          @hide="controller.hideProject(project)"
         />
         <div
           v-if="

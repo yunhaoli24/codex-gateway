@@ -1,7 +1,8 @@
 import { storeToRefs } from "pinia";
 import { computed, nextTick, ref, watch, type Ref } from "vue";
+import { useGatewayBootstrapStore } from "@/stores/gateway-bootstrap";
 import { useGatewayCatalogStore } from "@/stores/gateway-catalog";
-import { useGatewayPinnedThreads } from "@/stores/gateway-config";
+import { useGatewayConfigStore, useGatewayPinnedThreads } from "@/stores/gateway-config";
 import { useGatewayNavigationStore } from "@/stores/gateway-navigation";
 import { useGatewayThreadRuntimeStore } from "@/stores/gateway-thread-runtime";
 import { useGatewayThreadViewStore } from "@/stores/gateway-thread-view";
@@ -25,6 +26,7 @@ export function useSidebarTree(longPressTriggered: Ref<boolean>) {
     localizedHostConnectionStatuses: hostConnectionStatuses,
   } = storeToRefs(store);
   const storedPinnedThreads = useGatewayPinnedThreads();
+  const config = useGatewayConfigStore();
   const { threads, openingPinnedThreadKey, selectedHostId, selectedCwd, selectedThreadId } =
     storeToRefs(navigation);
   const { unviewedCompletedThreadKeys, threadStatuses } = storeToRefs(runtime);
@@ -55,6 +57,12 @@ export function useSidebarTree(longPressTriggered: Ref<boolean>) {
   const projectsByHost = computed(() => {
     const byHost = new Map<number, typeof projects.value>();
     for (const project of projects.value) {
+      if (
+        config.gatewayConfig.hiddenProjects.some(
+          (hidden) => hidden.hostId === project.hostId && hidden.cwd === project.remotePath,
+        )
+      )
+        continue;
       const group = byHost.get(project.hostId) ?? [];
       group.push(project);
       byHost.set(project.hostId, group);
@@ -96,6 +104,14 @@ export function useSidebarTree(longPressTriggered: Ref<boolean>) {
     expandedHostIds.value = next;
     if (hostId !== selectedHostId.value) {
       void store.selectHost(hostId);
+    }
+  }
+
+  async function hideProject(project: ProjectRecord) {
+    try {
+      await config.setProjectHidden(project.hostId, project.remotePath, true);
+    } catch (error: unknown) {
+      useGatewayBootstrapStore().setError(error instanceof Error ? error.message : String(error));
     }
   }
 
@@ -206,6 +222,7 @@ export function useSidebarTree(longPressTriggered: Ref<boolean>) {
     openPinnedThread,
     selectHost,
     selectProject,
+    hideProject,
     startThreadInProject,
     threadRuntimeStatus,
     threadCompletionAttention,

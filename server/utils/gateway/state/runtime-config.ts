@@ -18,6 +18,9 @@ export const runtimeConfigStore = {
       config.pinnedThreads ?? [],
     ).filter((thread) => hostIds.has(thread.hostId));
     currentGatewayMemoryState().notifications = normalizeNotificationSettings(config.notifications);
+    currentGatewayMemoryState().hiddenProjects = config.hiddenProjects.filter((project) =>
+      hostIds.has(project.hostId),
+    );
   },
 
   replacePinnedThreads(pinnedThreads: GatewayConfig["pinnedThreads"]) {
@@ -39,6 +42,7 @@ export const runtimeConfigStore = {
         hasPassword: Boolean(host.password),
       })),
       pinnedThreads: currentGatewayMemoryState().pinnedThreads,
+      hiddenProjects: currentGatewayMemoryState().hiddenProjects,
       notifications: normalizeNotificationSettings(currentGatewayMemoryState().notifications),
     };
   },

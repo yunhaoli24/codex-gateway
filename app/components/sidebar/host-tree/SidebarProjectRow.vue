@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ChevronDownIcon, ChevronRightIcon, FolderIcon, PlusIcon } from "@lucide/vue";
+import { ChevronDownIcon, ChevronRightIcon, FolderIcon, PlusIcon, EyeOffIcon } from "@lucide/vue";
 import type { ProjectRecord } from "~~/shared/types";
 import { Button } from "@codex-gateway/ui/button";
 import {
@@ -22,6 +22,7 @@ defineProps<{
 const emit = defineEmits<{
   select: [event: MouseEvent];
   startThread: [];
+  hide: [];
 }>();
 </script>
 
@@ -46,6 +47,10 @@ const emit = defineEmits<{
       <ContextMenuItem @select="emit('startThread')">
         <PlusIcon class="mr-2 size-4" />
         {{ $t("app.newThread") }}
+      </ContextMenuItem>
+      <ContextMenuItem @select="emit('hide')">
+        <EyeOffIcon class="mr-2 size-4" />
+        {{ $t("app.hideProject") }}
       </ContextMenuItem>
     </ContextMenuContent>
   </ContextMenu>

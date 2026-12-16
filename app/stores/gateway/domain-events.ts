@@ -29,6 +29,7 @@ export type GatewayDomainEventMap = {
   "gateway-config-applied": { config: GatewayConfig };
   "host-removed": { hostId: number };
   "pinned-threads-invalidated": [];
+  "sidebar-config-invalidated": [];
   "realtime-reconnected": [];
   "realtime-error-reported": {
     message: string;

@@ -37,6 +37,7 @@ export interface GatewayMemoryState {
   hosts: StoredHostRecord[];
   projects: ProjectRecord[];
   pinnedThreads: PinnedThreadRecord[];
+  hiddenProjects: GatewayConfig["hiddenProjects"];
   notifications: GatewayConfig["notifications"];
   threadMetadata: ThreadMetadataRecord[];
   subAgentThreads: SubAgentThreadRecord[];
@@ -51,6 +52,7 @@ function createGatewayMemoryState(): GatewayMemoryState {
     hosts: [],
     projects: [],
     pinnedThreads: [],
+    hiddenProjects: [],
     notifications: normalizeNotificationSettings(),
     threadMetadata: [],
     subAgentThreads: [],
@@ -112,6 +114,7 @@ export function buildGatewayMemoryState(config: GatewayConfig): GatewayMemorySta
       hasPassword: typeof host.password === "string" && host.password.length > 0,
     })),
     pinnedThreads: normalizePinnedThreads(config.pinnedThreads ?? []),
+    hiddenProjects: config.hiddenProjects,
     notifications: normalizeNotificationSettings(config.notifications),
   };
 }

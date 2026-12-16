@@ -74,6 +74,7 @@ const hostTreeController = computed<HostTreeController>(() => ({
   deleteHost: catalog.deleteHost,
   monitorHost: openHostMonitor,
   selectProject: sidebarTree.selectProject,
+  hideProject: sidebarTree.hideProject,
   startThreadInProject: sidebarTree.startThreadInProject,
   openThread: sidebarTree.openThread,
   toggleThreadPin: navigation.setThreadPinned,

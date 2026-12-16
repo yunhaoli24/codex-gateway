@@ -34,6 +34,13 @@ export class UserConfigMutationService {
     replaceCurrentGatewayMemoryState(previousState);
     userStore.saveConfig(userId, nextConfig);
     replaceCurrentGatewayMemoryState(draftState);
+    if (
+      JSON.stringify(previousState.hiddenProjects) !== JSON.stringify(draftState.hiddenProjects)
+    ) {
+      attemptRuntimeReconciliation(userId, "sidebar-broadcast", () =>
+        pinnedThreadEvents.publish(userId, "config.sidebar.changed"),
+      );
+    }
     this.reconcileCommittedConfig(
       userId,
       previousState.hosts,
@@ -108,4 +115,5 @@ function pruneDanglingHostRelations(state: ReturnType<typeof currentGatewayMemor
   // would make memory look correct until the next restart restores orphaned rows from SQLite.
   state.projects = state.projects.filter((project) => hostIds.has(project.hostId));
   state.pinnedThreads = state.pinnedThreads.filter((thread) => hostIds.has(thread.hostId));
+  state.hiddenProjects = state.hiddenProjects.filter((project) => hostIds.has(project.hostId));
 }

@@ -12,17 +12,21 @@ import { useAuthStore } from "@/stores/auth";
 import { gatewayApi } from "@/utils/gateway-api";
 import { defaultGatewayConfig, normalizeNotificationSettings } from "@/stores/gateway/config";
 import { gatewayDomainEvents } from "@/stores/gateway/domain-events";
-import { createPinnedThreadSync } from "./pinned-thread-sync";
+import { createSidebarConfigSync } from "./sidebar-config-sync";
 import { recordFromUnknown } from "~~/shared/utils/records";
 import { captureSessionEpoch } from "@/utils/session-epoch";
 
 export const useGatewayConfigStore = defineStore("gateway-config", () => {
   const t = useGatewayTranslator();
   const gatewayConfig = ref<GatewayConfig>(defaultGatewayConfig());
-  const pinnedThreadSync = createPinnedThreadSync({ apply: applyPinnedThreads });
+  const sidebarConfigSync = createSidebarConfigSync({ apply: applySidebarConfig });
 
-  function applyPinnedThreads(pinnedThreads: GatewayConfig["pinnedThreads"]) {
-    gatewayConfig.value = { ...gatewayConfig.value, pinnedThreads };
+  function applySidebarConfig(config: GatewayConfig) {
+    gatewayConfig.value = {
+      ...gatewayConfig.value,
+      pinnedThreads: config.pinnedThreads,
+      hiddenProjects: config.hiddenProjects,
+    };
     gatewayDomainEvents.emit("gateway-config-applied", { config: gatewayConfig.value });
   }
 
@@ -31,6 +35,7 @@ export const useGatewayConfigStore = defineStore("gateway-config", () => {
       version: 2,
       hosts: [...hosts],
       pinnedThreads: gatewayConfig.value.pinnedThreads,
+      hiddenProjects: gatewayConfig.value.hiddenProjects,
       notifications: normalizeNotificationSettings(gatewayConfig.value.notifications),
     };
   }
@@ -99,9 +104,18 @@ export const useGatewayConfigStore = defineStore("gateway-config", () => {
     return true;
   }
 
+  async function setProjectHidden(hostId: number, cwd: string, hidden: boolean) {
+    const sessionIsCurrent = captureSessionEpoch();
+    const result = await gatewayApi<GatewayConfig>("/api/config/project-visibility", {
+      method: "POST",
+      body: { hostId, cwd, hidden },
+    });
+    if (sessionIsCurrent()) applyConfig(result);
+  }
+
   function resetState() {
     gatewayConfig.value = defaultGatewayConfig();
-    pinnedThreadSync.reset();
+    sidebarConfigSync.reset();
   }
 
   return {
@@ -114,7 +128,8 @@ export const useGatewayConfigStore = defineStore("gateway-config", () => {
     saveNotificationSettings,
     setWebPushEnabled,
     setPinnedThread,
-    refreshPinnedThreads: pinnedThreadSync.refresh,
+    setProjectHidden,
+    refreshSidebarConfig: sidebarConfigSync.refresh,
     resetState,
   };
 });

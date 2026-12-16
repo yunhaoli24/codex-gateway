@@ -56,6 +56,7 @@ export function defaultGatewayConfig(): GatewayConfig {
     version: 2,
     hosts: [],
     pinnedThreads: [],
+    hiddenProjects: [],
     notifications: defaultNotificationSettings(),
   };
 }
