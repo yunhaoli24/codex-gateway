@@ -1,12 +1,12 @@
 import { useGatewayComposerStore } from "@/stores/gateway-composer";
 import type { ComposerDraft } from "@/stores/gateway/types";
-import { selectedThreadKey } from "@/stores/gateway/thread-utils/identity";
+import { composerDraftKey, type ComposerDraftScope } from "../draft-scope";
 
 export function createComposerActions() {
   return {
-    saveComposerDraft(hostId: number, threadId: string, draft: ComposerDraft) {
+    saveComposerDraft(scope: ComposerDraftScope, draft: ComposerDraft) {
       const composer = useGatewayComposerStore();
-      const key = selectedThreadKey(hostId, threadId);
+      const key = composerDraftKey(scope);
       if (key === null) return;
       composer.composerDraftsByKey = {
         ...composer.composerDraftsByKey,
@@ -18,9 +18,9 @@ export function createComposerActions() {
       };
     },
 
-    clearComposerDraft(hostId: number, threadId: string) {
+    clearComposerDraft(scope: ComposerDraftScope) {
       const composer = useGatewayComposerStore();
-      const key = selectedThreadKey(hostId, threadId);
+      const key = composerDraftKey(scope);
       if (key === null) return;
       const { [key]: _removed, ...drafts } = composer.composerDraftsByKey;
       composer.composerDraftsByKey = drafts;

@@ -1,4 +1,4 @@
-import { ref, type Ref } from "vue";
+import { computed, ref, type Ref } from "vue";
 import { nanoid } from "nanoid";
 import { gatewayApi } from "@/utils/gateway-api";
 import type { UploadedFileRecord } from "~~/shared/types";
@@ -10,11 +10,13 @@ import { captureSessionEpoch } from "@/utils/session-epoch";
 export function useAttachmentUpload(
   selectedHostId: Ref<number | null>,
   attachedFiles: Ref<ComposerAttachment[]>,
+  selectedScopeKey: Ref<string | null>,
 ) {
   const store = useGatewayBootstrapStore();
   const { t } = useI18n();
   const uploadInputRef = ref<HTMLInputElement | null>(null);
-  const uploadingAttachments = ref(false);
+  const activeUploads = ref(0);
+  const uploadingAttachments = computed(() => activeUploads.value > 0);
 
   function openAttachmentPicker() {
     uploadInputRef.value?.click();
@@ -35,30 +37,29 @@ export function useAttachmentUpload(
 
   async function addFiles(files: File[]) {
     const sessionIsCurrent = captureSessionEpoch();
+    const sourceScopeKey = selectedScopeKey.value;
+    if (sourceScopeKey === null || files.length === 0) return;
+    const hostId = selectedHostId.value;
+    const scopeIsCurrent = () => sessionIsCurrent() && selectedScopeKey.value === sourceScopeKey;
     const images = files.filter((file) => file.type.startsWith("image/"));
     const otherFiles = files.filter((file) => !file.type.startsWith("image/"));
 
-    for (const file of images) {
-      const dataUrl = await dataUrlFromFile(file);
-      if (!sessionIsCurrent()) return;
-      attachedFiles.value.push({
-        id: nanoid(),
-        name: file.name || "pasted-image.png",
-        path: "",
-        mimeType: file.type || null,
-        size: file.size,
-        isImage: true,
-        dataUrl,
-      });
-    }
-
-    if (otherFiles.length === 0 || selectedHostId.value === null) {
-      return;
-    }
-
-    const hostId = selectedHostId.value;
-    uploadingAttachments.value = true;
+    activeUploads.value += 1;
     try {
+      for (const file of images) {
+        const dataUrl = await dataUrlFromFile(file);
+        if (!scopeIsCurrent()) return;
+        attachedFiles.value.push({
+          id: nanoid(),
+          name: file.name || "pasted-image.png",
+          path: "",
+          mimeType: file.type || null,
+          size: file.size,
+          isImage: true,
+          dataUrl,
+        });
+      }
+      if (otherFiles.length === 0 || hostId === null) return;
       const form = new FormData();
       for (const file of otherFiles) {
         form.append("files", file, file.name);
@@ -68,7 +69,7 @@ export function useAttachmentUpload(
         query: { hostId },
         body: form,
       });
-      if (!sessionIsCurrent() || selectedHostId.value !== hostId) return;
+      if (!scopeIsCurrent() || selectedHostId.value !== hostId) return;
       attachedFiles.value.push(
         ...result.files.map((file) => ({
           ...file,
@@ -76,13 +77,13 @@ export function useAttachmentUpload(
         })),
       );
     } catch (error: unknown) {
-      if (!sessionIsCurrent()) return;
+      if (!scopeIsCurrent()) return;
       store.setError(
         messageFromError(error, t("app.uploadAttachmentFailed"), errorMessageLabels(t)),
         { hostId },
       );
     } finally {
-      if (sessionIsCurrent()) uploadingAttachments.value = false;
+      activeUploads.value -= 1;
     }
   }
 

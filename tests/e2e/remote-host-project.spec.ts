@@ -73,7 +73,7 @@ test("new threads display and inherit the remote Codex defaults", async ({
   await page.getByTestId(`project-button-${project.remotePath}`).click();
 
   await expect(page.getByTestId("project-thread-list")).toBeVisible();
-  await expect(page.getByPlaceholder("输入后续修改要求")).toBeHidden();
+  await expect(page.getByPlaceholder("输入后续修改要求")).toBeVisible();
   const offset = await realtimeClientMessageCount(page);
   await page
     .getByTestId("project-thread-list")
@@ -430,7 +430,7 @@ test("connects to a real SSH Codex host and lists a project thread created by ap
     .click();
   await expect(page.getByRole("tab", { name: project.name })).toBeHidden();
 
-  await expect(page.getByPlaceholder("输入后续修改要求")).toBeHidden();
+  await expect(page.getByPlaceholder("输入后续修改要求")).toBeVisible();
   await page
     .getByTestId("project-thread-list")
     .getByRole("button", { name: "新建", exact: true })

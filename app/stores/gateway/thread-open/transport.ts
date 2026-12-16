@@ -44,13 +44,14 @@ export function requestActivateThreadSnapshot(input: ThreadSnapshotActivationInp
 export function requestStartThread(options: ComposerTurnOptions) {
   const navigation = useGatewayNavigationStore();
   const hostId = navigation.selectedHostId;
+  const cwd = navigation.selectedCwd;
   if (hostId === null) throw new Error("Host is required to start a thread");
   return useGatewayRealtimeStore().request(
     (requestId) => ({
       type: "thread.start",
       requestId,
       hostId,
-      cwd: navigation.selectedCwd,
+      cwd,
       provider: options.provider,
       model: options.model === "" ? undefined : options.model,
       effort: options.effort === "" ? undefined : options.effort,

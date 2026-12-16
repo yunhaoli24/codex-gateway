@@ -16,7 +16,7 @@ import ModelEffortPicker from "@/components/chat/composer/ModelEffortPicker.vue"
 
 defineProps<{
   uploadingAttachments: boolean;
-  selectedThreadId: string | null;
+  canAttach: boolean;
   selectedApprovalMode: ApprovalPolicy | "custom";
   selectedProvider: AgentProviderId;
   providerOptions: readonly AgentProviderOption[];
@@ -38,6 +38,7 @@ defineProps<{
   canInterruptTurn: boolean;
   canUsePrimaryAction: boolean;
   interruptingTurn: boolean;
+  startingThread: boolean;
   selectedThreadStatus: ThreadRuntimeStatus;
   sendButtonLabel: string;
 }>();
@@ -60,7 +61,7 @@ const emit = defineEmits<{
         variant="ghost"
         size="icon-lg"
         class="text-ink-muted hover:bg-canvas-soft hover:text-ink-secondary"
-        :disabled="uploadingAttachments || !selectedThreadId"
+        :disabled="uploadingAttachments || !canAttach"
         :aria-label="$t('app.attachFile')"
         @click="emit('attach')"
       >
@@ -97,12 +98,12 @@ const emit = defineEmits<{
         data-testid="send-turn-button"
         class="size-11 shrink-0 rounded-full bg-primary p-0 text-primary-foreground hover:bg-primary-active"
         :aria-label="sendButtonLabel"
-        :disabled="!canUsePrimaryAction || interruptingTurn"
+        :disabled="!canUsePrimaryAction || interruptingTurn || startingThread"
         @click="emit('primaryAction')"
       >
         <Loader2Icon v-if="uploadingAttachments" class="size-5 animate-spin" />
         <Loader2Icon
-          v-else-if="interruptingTurn || (isThreadRunning && hasComposerInput)"
+          v-else-if="startingThread || interruptingTurn || (isThreadRunning && hasComposerInput)"
           class="size-5 animate-spin"
         />
         <SendIcon v-else-if="hasComposerInput" class="size-5" />

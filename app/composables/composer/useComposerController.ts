@@ -8,6 +8,7 @@ import { useComposerTurnSubmit } from "./useComposerTurnSubmit";
 import { useThreadSettingsControls } from "./useThreadSettingsControls";
 import { useGatewayCatalogStore } from "@/stores/gateway-catalog";
 import { useGatewayBootstrapStore } from "@/stores/gateway-bootstrap";
+import { composerDraftKey } from "@/stores/gateway-composer/draft-scope";
 import { useGatewayComposerStore } from "@/stores/gateway-composer";
 import { useGatewayNavigationStore } from "@/stores/gateway-navigation";
 import { useGatewayThreadRuntimeStore } from "@/stores/gateway-thread-runtime";
@@ -52,16 +53,21 @@ export function useComposerController() {
   const { turnText, attachedFiles, fileReferences, clearDraft } = useComposerDraft();
   const goalControls = useComposerGoalControls(turnText);
   const settings = useThreadSettingsControls();
-  const attachmentUpload = useAttachmentUpload(selectedHostId, attachedFiles);
+  const attachmentScopeKey = computed(() =>
+    composerDraftKey({
+      hostId: selectedHostId.value,
+      threadId: selectedThreadId.value,
+      cwd: selectedCwd.value,
+    }),
+  );
+  const attachmentUpload = useAttachmentUpload(selectedHostId, attachedFiles, attachmentScopeKey);
   const selectedRuntime = computed(() =>
     selectedHostId.value !== null && selectedThreadId.value !== null
       ? runtime.threadRuntimeProjection(selectedHostId.value, selectedThreadId.value)
       : null,
   );
   const isThreadRunning = computed(() => selectedRuntime.value?.canInterrupt === true);
-  const composerInputEnabled = computed(
-    () => selectedThreadId.value !== null || selectedCwd.value !== null,
-  );
+  const composerContextAvailable = computed(() => attachmentScopeKey.value !== null);
   const selectedTurnOptions = () => {
     const effort =
       settings.selectedEffort.value === "default" ? undefined : settings.selectedEffort.value;
@@ -86,13 +92,16 @@ export function useComposerController() {
     selectedEffort: settings.selectedEffort,
     fileReferencesLabel: computed(() => t("app.attachedFileReferences")),
   });
+  const composerInputEnabled = computed(
+    () => composerContextAvailable.value && !submit.startingThread.value,
+  );
   const goalInputActive = computed(() => /^\/goal(?:\s|$)/i.test(turnText.value.trimStart()));
   const activePlanSummary = computed(() =>
     submit.planModeActive.value ? planItemSummary(latestThreadPlanItem(history.value)) : "",
   );
   const canSendTurn = computed(
     () =>
-      selectedThreadId.value !== null &&
+      composerInputEnabled.value &&
       submit.hasComposerInput.value &&
       !attachmentUpload.uploadingAttachments.value,
   );
@@ -133,6 +142,7 @@ export function useComposerController() {
   });
 
   async function submitComposer() {
+    if (!canSendTurn.value) return;
     if (await slashActions.executeInlineSlashCommand()) {
       slashCommandsState.dismiss();
       return;
@@ -151,10 +161,7 @@ export function useComposerController() {
       return;
     }
     event.preventDefault();
-    if (selectedThreadId.value === null) {
-      return;
-    }
-    void submitComposer();
+    if (canSendTurn.value) void submitComposer();
   }
 
   function handlePrimaryAction() {
@@ -197,6 +204,7 @@ export function useComposerController() {
     deactivatePlanMode: submit.deactivatePlanMode,
     hasComposerInput: submit.hasComposerInput,
     interruptingTurn: submit.interruptingTurn,
+    startingThread: submit.startingThread,
     composerInputEnabled,
     selectedHostId,
     selectedThreadId,

@@ -1,4 +1,4 @@
-import { computed, type Ref } from "vue";
+import { computed, ref, type Ref } from "vue";
 
 import type { ComposerTurnOptions, UploadedFileRecord } from "~~/shared/types";
 import type { ComposerAttachment } from "./useComposerDraft";
@@ -7,7 +7,10 @@ import { useGatewayBootstrapStore } from "@/stores/gateway-bootstrap";
 import { useGatewayComposerStore } from "@/stores/gateway-composer";
 import { useGatewayThreadViewStore } from "@/stores/gateway-thread-view";
 import { useGatewayThreadTurnsStore } from "@/stores/gateway-thread-turns";
+import { useGatewayNavigationStore } from "@/stores/gateway-navigation";
 import { buildThreadCollaborationMode } from "@/utils/thread-collaboration-mode";
+import { captureSessionEpoch } from "@/utils/session-epoch";
+import { messageFromError } from "@/stores/gateway/thread-utils/identity";
 
 export function useComposerTurnSubmit(input: {
   turnText: Ref<string>;
@@ -23,7 +26,9 @@ export function useComposerTurnSubmit(input: {
   const composer = useGatewayComposerStore();
   const threadView = useGatewayThreadViewStore();
   const threadTurns = useGatewayThreadTurnsStore();
+  const navigation = useGatewayNavigationStore();
   const interruptingTurn = ref(false);
+  const startingThread = ref(false);
   const planModeActive = computed(() => composer.selectedThreadCollaborationMode === "plan");
   const hasComposerInput = computed(() =>
     Boolean(input.turnText.value.trim() || input.attachedFiles.value.length),
@@ -43,8 +48,15 @@ export function useComposerTurnSubmit(input: {
   }
 
   async function submitTurn() {
+    if (startingThread.value) return;
     const text = input.turnText.value.trim();
     if (!text && !input.attachedFiles.value.length) return;
+    const hostId = navigation.selectedHostId;
+    const cwd = navigation.selectedCwd;
+    let threadId = navigation.selectedThreadId;
+    if (hostId === null || (threadId === null && (cwd === null || cwd === ""))) return;
+    const sessionIsCurrent = captureSessionEpoch();
+    const creatingThread = threadId === null;
     if (planModeActive.value) {
       composer.dismissLatestSelectedPlanPrompt();
     }
@@ -55,27 +67,75 @@ export function useComposerTurnSubmit(input: {
       .filter((file) => !file.isImage)
       .map(({ name, path, mimeType, size, isImage }) => ({ name, path, mimeType, size, isImage }));
     const attachedImages = files.filter((file) => file.isImage);
-    const references = input.fileReferences.value.map(({ type, path, name }) => ({
+    const fileReferences = [...input.fileReferences.value];
+    const references = fileReferences.map(({ type, path, name }) => ({
       type,
       path,
       name,
     }));
     const collaborationMode = composer.selectedThreadSettings.collaborationMode ?? undefined;
-    input.clearDraft();
-    await threadTurns.sendTurn(
-      messageWithFileReferences(text, remoteFiles, input.fileReferencesLabel.value),
-      {
-        ...input.selectedTurnOptions(),
-        collaborationMode,
-        images: attachedImages.map((file) =>
-          file.dataUrl !== undefined && file.dataUrl !== ""
-            ? { url: file.dataUrl, detail: "auto" as const }
-            : { path: file.path, detail: "auto" as const },
-        ),
-        files: remoteFiles,
-        references,
-      },
-    );
+    // Creating a thread changes the draft/settings scope synchronously. Capture the entire first
+    // message before that transition, including attachments and explicit new-thread settings.
+    const options: ComposerTurnOptions = {
+      ...input.selectedTurnOptions(),
+      collaborationMode,
+      images: attachedImages.map((file) =>
+        file.dataUrl !== undefined && file.dataUrl !== ""
+          ? { url: file.dataUrl, detail: "auto" as const }
+          : { path: file.path, detail: "auto" as const },
+      ),
+      files: remoteFiles,
+      references,
+    };
+    const message = messageWithFileReferences(text, remoteFiles, input.fileReferencesLabel.value);
+    if (creatingThread) startingThread.value = true;
+    try {
+      if (creatingThread) {
+        threadId = await threadView.startThread(options, { hostId, cwd });
+        if (
+          !sessionIsCurrent() ||
+          threadId === null ||
+          navigation.selectedHostId !== hostId ||
+          navigation.selectedThreadId !== threadId
+        )
+          return;
+        composer.clearComposerDraft({ hostId, cwd, threadId: null });
+      }
+      input.clearDraft();
+      // Creation already applied the permission preset. Turn/start inherits it from Codex.
+      const accepted = await threadTurns.sendTurn(
+        message,
+        creatingThread ? { ...options, approvalPolicy: undefined } : options,
+      );
+      if (
+        !accepted &&
+        creatingThread &&
+        sessionIsCurrent() &&
+        navigation.selectedHostId === hostId &&
+        navigation.selectedThreadId === threadId &&
+        !hasComposerInput.value &&
+        input.fileReferences.value.length === 0
+      ) {
+        // A failed first turn can be retried in the already-created thread without losing its
+        // draft or creating another conversation. Never overwrite input in a different scope.
+        input.turnText.value = text;
+        input.attachedFiles.value = files;
+        input.fileReferences.value = fileReferences;
+      }
+    } catch (error: unknown) {
+      if (sessionIsCurrent()) {
+        gateway.setError(
+          messageFromError(error, gateway.t("app.sendMessageFailed"), gateway.errorLabels),
+          {
+            hostId,
+            cwd,
+            threadId,
+          },
+        );
+      }
+    } finally {
+      if (creatingThread) startingThread.value = false;
+    }
   }
 
   async function interruptTurn() {
@@ -109,6 +169,7 @@ export function useComposerTurnSubmit(input: {
     planModeActive,
     hasComposerInput,
     interruptingTurn,
+    startingThread,
     activatePlanMode,
     deactivatePlanMode,
     startNewThread,

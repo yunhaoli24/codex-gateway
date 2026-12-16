@@ -4,7 +4,7 @@ import { storeToRefs } from "pinia";
 import type { UploadedFileRecord } from "~~/shared/types";
 import { useGatewayComposerStore } from "@/stores/gateway-composer";
 import { useGatewayNavigationStore } from "@/stores/gateway-navigation";
-import { selectedThreadKey } from "@/stores/gateway/thread-utils/identity";
+import { composerDraftKey, type ComposerDraftScope } from "@/stores/gateway-composer/draft-scope";
 import type { ComposerFileReference } from "@/stores/gateway/types";
 
 export type ComposerAttachment = UploadedFileRecord & { id: string; dataUrl?: string };
@@ -12,21 +12,19 @@ export type ComposerAttachment = UploadedFileRecord & { id: string; dataUrl?: st
 export function useComposerDraft() {
   const composer = useGatewayComposerStore();
   const navigation = useGatewayNavigationStore();
-  const { selectedHostId, selectedThreadId } = storeToRefs(navigation);
+  const { selectedHostId, selectedThreadId, selectedCwd } = storeToRefs(navigation);
   const turnText = ref("");
   const attachedFiles = ref<ComposerAttachment[]>([]);
   const fileReferences = ref<ComposerFileReference[]>([]);
-  let activeHostId: number | null = null;
-  let activeThreadId: string | null = null;
+  let activeScope: ComposerDraftScope = { hostId: null, threadId: null, cwd: null };
   let syncingDraft = false;
 
   watch(
-    [selectedHostId, selectedThreadId],
-    ([hostId, threadId]) => {
+    [selectedHostId, selectedThreadId, selectedCwd],
+    ([hostId, threadId, cwd]) => {
       syncingDraft = true;
-      activeHostId = hostId;
-      activeThreadId = threadId;
-      const key = selectedThreadKey(hostId, threadId);
+      activeScope = { hostId, threadId, cwd };
+      const key = composerDraftKey(activeScope);
       const draft = key === null ? undefined : composer.composerDraftsByKey[key];
       turnText.value = draft?.text ?? "";
       attachedFiles.value = [...(draft?.attachedFiles ?? [])];
@@ -42,10 +40,10 @@ export function useComposerDraft() {
   watch(
     [turnText, attachedFiles, fileReferences],
     () => {
-      if (syncingDraft || activeHostId === null || activeThreadId === null) {
+      if (syncingDraft || composerDraftKey(activeScope) === null) {
         return;
       }
-      composer.saveComposerDraft(activeHostId, activeThreadId, {
+      composer.saveComposerDraft(activeScope, {
         text: turnText.value,
         attachedFiles: attachedFiles.value,
         fileReferences: fileReferences.value,
@@ -58,9 +56,7 @@ export function useComposerDraft() {
     turnText.value = "";
     attachedFiles.value = [];
     fileReferences.value = [];
-    if (activeHostId !== null && activeThreadId !== null) {
-      composer.clearComposerDraft(activeHostId, activeThreadId);
-    }
+    composer.clearComposerDraft(activeScope);
   }
 
   return {
