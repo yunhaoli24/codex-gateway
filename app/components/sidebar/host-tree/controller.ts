@@ -23,6 +23,8 @@ export interface HostTreeController {
   openThread: (threadId: string, context: { hostId: number; cwd: string }) => void;
   toggleThreadPin: (threadId: string, pinned: boolean) => void;
   rename: (thread: SidebarThread & { hostId: number }) => void;
+  archive: (thread: SidebarThread & { hostId: number }) => void;
+  deleteThread: (thread: SidebarThread & { hostId: number }) => void;
   threadRuntimeStatus: (hostId: number, threadId: string) => ThreadRuntimeStatus;
   threadCompletionAttention: (hostId: number, threadId: string) => boolean;
 }

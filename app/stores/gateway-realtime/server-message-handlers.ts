@@ -85,6 +85,9 @@ export function createRealtimeServerMessageDispatcher(ctx: RealtimeServerMessage
       .with({ type: "config.pinnedThreads.changed" }, () =>
         gatewayDomainEvents.emit("pinned-threads-invalidated"),
       )
+      .with({ type: "thread.removed" }, ({ hostId, threadId }) =>
+        gatewayDomainEvents.emit("thread-removed", { hostId, threadId }),
+      )
       .with({ type: "error" }, (error) => handleRealtimeError(ctx, error))
       .with({ type: "pong" }, ({ nonce }) => ctx.acknowledgePong(nonce))
       .with(
@@ -100,6 +103,7 @@ export function createRealtimeServerMessageDispatcher(ctx: RealtimeServerMessage
             "notification.webPush.subscribed",
             "notification.webPush.unsubscribed",
             "thread.started",
+            "thread.removal.accepted",
             "thread.timeline.page",
             "thread.items.result",
             "thread.attachments.page",

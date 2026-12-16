@@ -18,6 +18,7 @@ export const useGatewayNavigationStore = defineStore("gateway-navigation", () =>
     emptySelection(),
   );
   const threads = ref<GatewayThread[]>([]);
+  const threadListEpoch = ref(0);
   const selectedHostId = ref<number | null>(null);
   const selectedCwd = ref<string | null>(null);
   const selectedThreadId = ref<string | null>(null);
@@ -33,6 +34,7 @@ export const useGatewayNavigationStore = defineStore("gateway-navigation", () =>
 
   function resetState() {
     threads.value = [];
+    threadListEpoch.value += 1;
     selectedHostId.value = null;
     selectedCwd.value = null;
     selectedThreadId.value = null;
@@ -42,6 +44,7 @@ export const useGatewayNavigationStore = defineStore("gateway-navigation", () =>
   return {
     lastOpenThread: skipHydrate(lastOpenThread),
     threads,
+    threadListEpoch,
     selectedHostId,
     selectedCwd,
     selectedThreadId,

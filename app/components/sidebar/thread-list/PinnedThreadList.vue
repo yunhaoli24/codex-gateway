@@ -19,6 +19,8 @@ const emit = defineEmits<{
   open: [thread: PinnedThreadRecord];
   unpin: [thread: PinnedThreadRecord];
   rename: [thread: PinnedThreadRecord];
+  archive: [thread: PinnedThreadRecord];
+  delete: [thread: PinnedThreadRecord];
 }>();
 
 function subtitleForPinnedThread(thread: PinnedThreadRecord) {
@@ -56,6 +58,8 @@ function isSelectedPinnedThread(thread: PinnedThreadRecord) {
         @open="emit('open', thread)"
         @toggle-pin="emit('unpin', thread)"
         @rename="emit('rename', thread)"
+        @archive="emit('archive', thread)"
+        @delete="emit('delete', thread)"
       />
     </div>
   </section>

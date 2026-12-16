@@ -21,6 +21,8 @@ import HostMfaDialog from "./host-tree/HostMfaDialog.vue";
 import PinnedThreadList from "./thread-list/PinnedThreadList.vue";
 import RecentThreadList from "./thread-list/RecentThreadList.vue";
 import ThreadRenameDialog from "./thread-list/ThreadRenameDialog.vue";
+import ThreadRemovalDialog from "@/components/thread/ThreadRemovalDialog.vue";
+import { useSidebarRemoval } from "./thread-list/useSidebarRemoval";
 import SidebarScrollArea from "./SidebarScrollArea.vue";
 import { SidebarFooter } from "@codex-gateway/ui/sidebar";
 import { useSidebarTree } from "./host-tree/useSidebarTree";
@@ -42,6 +44,7 @@ const projectEditor = ref<HostRecord | null>(null);
 const { longPressTriggered, longPressContextMenuHandlers } = useLongPressContextMenu();
 const sidebarTree = useSidebarTree(longPressTriggered);
 const threadRename = useThreadRename();
+const removal = useSidebarRemoval();
 const recentActivity = useRecentThreadActivity();
 const workspaceActions = useWorkspaceLaunchActions();
 const tmuxLauncher = useTmuxMonitorLauncher();
@@ -78,6 +81,8 @@ const hostTreeController = computed<HostTreeController>(() => ({
   openThread: sidebarTree.openThread,
   toggleThreadPin: navigation.setThreadPinned,
   rename: threadRename.startRename,
+  archive: removal.startArchive,
+  deleteThread: removal.startDelete,
   threadRuntimeStatus: sidebarTree.threadRuntimeStatus,
   threadCompletionAttention: sidebarTree.threadCompletionAttention,
 }));
@@ -126,6 +131,8 @@ async function openHostMonitor(hostId: number) {
             @open="openPinnedThread"
             @unpin="navigation.setPinnedThread($event, false)"
             @rename="threadRename.startRename"
+            @archive="removal.startArchive"
+            @delete="removal.startDelete"
           />
 
           <RecentThreadList
@@ -136,6 +143,8 @@ async function openHostMonitor(hostId: number) {
             @open="recentActivity.openRecentThread"
             @pin="recentActivity.pinRecentThread"
             @rename="threadRename.startRename"
+            @archive="removal.startArchive"
+            @delete="removal.startDelete"
           />
 
           <HostTree :controller="hostTreeController" />
@@ -197,6 +206,13 @@ async function openHostMonitor(hostId: number) {
       :host-id="mfaDialogHostId"
       :open="mfaDialogHostId !== null"
       @update:open="closeMfaDialog"
+    />
+    <ThreadRemovalDialog
+      v-model:open="removal.open.value"
+      :title="removal.target.value?.title ?? ''"
+      :submitting="removal.submitting.value"
+      :permanent="removal.target.value?.mode === 'delete'"
+      @submit="removal.submitRemoval"
     />
   </aside>
 </template>

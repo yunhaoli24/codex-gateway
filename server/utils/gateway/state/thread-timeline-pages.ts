@@ -17,6 +17,13 @@ const pages = new LRUCache<string, AppServerTimelinePage>({
 });
 
 export const threadTimelinePageStore = {
+  deleteThread(remoteKey: string, threadId: string) {
+    const prefix = `${remoteKey}:${threadId}:`;
+    for (const key of pages.keys()) {
+      if (key.startsWith(prefix)) pages.delete(key);
+    }
+  },
+
   deleteForRemote(remoteKey: string) {
     const prefix = `${remoteKey}:`;
     for (const key of pages.keys()) {

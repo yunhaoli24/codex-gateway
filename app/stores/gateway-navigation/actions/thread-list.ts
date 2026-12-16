@@ -61,6 +61,7 @@ export function createThreadListActions() {
       const views = useGatewayThreadViewStore();
       const hostId = navigation.selectedHostId;
       const cwd = navigation.selectedCwd;
+      const threadListEpoch = navigation.threadListEpoch;
       if (hostId === null) return;
       const sessionIsCurrent = captureSessionEpoch();
       views.loading = true;
@@ -72,6 +73,10 @@ export function createThreadListActions() {
         const response = await gatewayApi<ThreadListResponse>("/api/threads", { query });
         if (!sessionIsCurrent()) return;
         if (navigation.selectedHostId !== hostId || navigation.selectedCwd !== cwd) return;
+        if (navigation.threadListEpoch !== threadListEpoch) {
+          await navigation.listThreads(searchTerm);
+          return;
+        }
         if (response.projects !== undefined) catalog.mergeProjects(response.projects);
         useGatewayThreadActivityStore().ingestGatewayThreads(response.data ?? [], catalog.projects);
         catalog.setHostConnectionStatus(hostId, "connected");
