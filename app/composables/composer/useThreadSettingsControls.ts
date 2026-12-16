@@ -98,8 +98,12 @@ export function useThreadSettingsControls() {
       // Custom preserves the current thread policy; Codex has no reset-to-config operation.
       // Explicit presets update approval and sandbox together, including when leaving full access.
       if (approvalPolicy === "custom") return;
-      const { sandboxPolicy } = permissionPresetSettings(approvalPolicy);
-      void composer.saveSelectedThreadSettings({ approvalPolicy, sandboxPolicy });
+      const { approvalsReviewer, sandboxPolicy } = permissionPresetSettings(approvalPolicy);
+      void composer.saveSelectedThreadSettings({
+        approvalPolicy,
+        approvalsReviewer,
+        sandboxPolicy,
+      });
     },
   });
 
@@ -240,8 +244,10 @@ export function useThreadSettingsControls() {
     // hydrated approval-only values with every turn, especially `never` from another client.
     newThreadPermissions: computed(() => {
       if (selectedThreadId.value !== null || newThreadApprovalMode.value === "custom") return {};
-      const { approvalPolicy, sandbox } = permissionPresetSettings(newThreadApprovalMode.value);
-      return { approvalPolicy, sandbox };
+      const { approvalPolicy, approvalsReviewer, sandbox } = permissionPresetSettings(
+        newThreadApprovalMode.value,
+      );
+      return { approvalPolicy, approvalsReviewer, sandbox };
     }),
     activeModel,
     collaborationModel,

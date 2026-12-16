@@ -7,7 +7,7 @@ import { hostLifecycleMessageSchema } from "../../host-lifecycle-message";
 import { notificationTranslationSchema } from "../../notifications/messages";
 import type { RealtimeServerMessage } from "../../types";
 import { reasoningSummarySchema } from "../../reasoning-summary";
-import { sandboxPolicySchema } from "../../permissions";
+import { approvalsReviewerSchema, sandboxPolicySchema } from "../../permissions";
 import { threadTimelineItemTypes } from "../../thread-history/types";
 import {
   gatewayThreadSchema,
@@ -113,6 +113,7 @@ const threadSettingsSchema = z
     summary: reasoningSummarySchema.nullable().optional(),
     environments: z.array(threadEnvironmentSchema).nullable().optional(),
     approvalPolicy: z.enum(["untrusted", "on-request", "never"]).nullable().optional(),
+    approvalsReviewer: approvalsReviewerSchema.nullable().optional(),
     sandboxPolicy: sandboxPolicySchema.nullable().optional(),
     collaborationMode: z
       .object({

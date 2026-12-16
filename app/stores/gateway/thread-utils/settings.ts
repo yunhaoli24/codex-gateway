@@ -12,6 +12,9 @@ export function normalizeThreadSettings(
     ...(Object.hasOwn(settings, "environments")
       ? { environments: settings.environments ?? null }
       : {}),
+    ...(Object.hasOwn(settings, "approvalsReviewer")
+      ? { approvalsReviewer: settings.approvalsReviewer ?? null }
+      : {}),
     ...(Object.hasOwn(settings, "sandboxPolicy")
       ? { sandboxPolicy: settings.sandboxPolicy ?? null }
       : {}),
@@ -41,6 +44,9 @@ export function mergeThreadSettings(
     ...(Object.hasOwn(next, "effort") ? { effort: next.effort ?? null } : {}),
     ...(Object.hasOwn(next, "summary") ? { summary: next.summary ?? null } : {}),
     ...(Object.hasOwn(next, "environments") ? { environments: next.environments ?? null } : {}),
+    ...(Object.hasOwn(next, "approvalsReviewer")
+      ? { approvalsReviewer: next.approvalsReviewer ?? null }
+      : {}),
     ...(Object.hasOwn(next, "sandboxPolicy") ? { sandboxPolicy: next.sandboxPolicy ?? null } : {}),
     ...(Object.hasOwn(next, "approvalPolicy")
       ? { approvalPolicy: next.approvalPolicy ?? null }
