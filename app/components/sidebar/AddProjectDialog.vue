@@ -29,14 +29,16 @@ const directories = ref<RemoteDirectoryEntry[]>([]);
 const directoryError = ref("");
 const browsing = ref(false);
 const saving = ref(false);
+const suggestedProjectName = ref("");
+let directoryRequestId = 0;
 const visibleDirectories = computed(() =>
   directories.value.filter((entry) => entry.type === "directory"),
 );
 
-watch(open, (isOpen) => {
-  if (isOpen) {
-    resetForm();
-  }
+watch([open, () => props.host?.id], ([isOpen]) => {
+  directoryRequestId += 1;
+  browsing.value = false;
+  if (isOpen) resetForm();
 });
 
 async function saveProject() {
@@ -57,30 +59,41 @@ async function saveProject() {
   }
 }
 
-async function browseDirectories() {
-  if (!props.host) {
-    return;
-  }
+async function browseDirectories(path = directoryPath.value || "~") {
+  const hostId = props.host?.id;
+  if (hostId === undefined) return;
+
+  const requestId = ++directoryRequestId;
+  const isCurrent = () =>
+    requestId === directoryRequestId && open.value && props.host?.id === hostId;
   browsing.value = true;
   directoryError.value = "";
   try {
-    const result = await catalog.listRemoteDirectories(directoryPath.value || "~", props.host.id);
+    const result = await catalog.listRemoteDirectories(path, hostId);
+    if (!isCurrent()) return;
     directoryPath.value = result.path;
     directories.value = result.entries;
   } catch (error: unknown) {
+    if (!isCurrent()) return;
     directories.value = [];
     directoryError.value = messageFromError(error, t("app.browseFailed"), errorLabels.value);
   } finally {
-    browsing.value = false;
+    if (isCurrent()) browsing.value = false;
   }
 }
 
 function chooseDirectory(entry: RemoteDirectoryEntry) {
   directoryPath.value = entry.path;
   projectForm.value.remotePath = entry.path;
-  if (!projectForm.value.name) {
+  if (!projectForm.value.name || projectForm.value.name === suggestedProjectName.value) {
     projectForm.value.name = entry.name;
   }
+  suggestedProjectName.value = entry.name;
+}
+
+function openDirectory(entry: RemoteDirectoryEntry) {
+  chooseDirectory(entry);
+  void browseDirectories(entry.path);
 }
 
 function resetForm() {
@@ -90,6 +103,7 @@ function resetForm() {
   directoryError.value = "";
   browsing.value = false;
   saving.value = false;
+  suggestedProjectName.value = "";
 }
 </script>
 
@@ -115,12 +129,15 @@ function resetForm() {
             :aria-label="t('app.remotePath')"
             :placeholder="t('app.remotePath')"
           />
-          <Button variant="secondary" :disabled="!host || browsing" @click="browseDirectories">
+          <Button variant="secondary" :disabled="!host || browsing" @click="browseDirectories()">
             <FolderOpenIcon class="size-4" />
             {{ t("app.browse") }}
           </Button>
         </div>
 
+        <p v-if="visibleDirectories.length" class="text-xs text-muted-foreground">
+          {{ t("app.projectDirectoryNavigationHint") }}
+        </p>
         <div
           v-if="visibleDirectories.length"
           class="grid max-h-[min(14rem,40dvh)] grid-cols-2 gap-1 overflow-y-auto overscroll-y-contain"
@@ -131,6 +148,8 @@ function resetForm() {
             variant="ghost"
             class="h-9 justify-start gap-2 px-2 text-sm font-normal"
             @click="chooseDirectory(entry)"
+            @dblclick="openDirectory(entry)"
+            @keydown.enter.prevent="openDirectory(entry)"
           >
             <FolderIcon class="size-4 shrink-0" />
             <span class="truncate">{{ entry.name }}</span>
