@@ -134,6 +134,7 @@ const codexErrorInfoSchema = z.union([
     "apiKeySpendLimitExceeded",
     "projectSpendLimitExceeded",
     "organizationSpendLimitExceeded",
+    "gatewaySpendLimitExceeded",
     "rateLimitExceeded",
     "flexUnavailable",
     "serverOverloaded",

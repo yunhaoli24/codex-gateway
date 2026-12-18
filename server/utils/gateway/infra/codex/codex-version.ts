@@ -1,5 +1,5 @@
 // This is the single version gate shared by remote install, upgrade and RPC client metadata.
-export const SUPPORTED_CODEX_VERSION = "0.177.3";
+export const SUPPORTED_CODEX_VERSION = "0.179.0";
 
 export interface ParsedCodexVersion {
   raw: string;
