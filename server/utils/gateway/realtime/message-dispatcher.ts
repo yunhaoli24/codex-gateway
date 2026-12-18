@@ -152,6 +152,12 @@ export class RealtimeMessageDispatcher {
       .with({ type: "terminal.resize" }, (value) =>
         this.dispatchEntry(peer, value, this.handlers[value.type]),
       )
+      .with({ type: "thread.archive" }, (value) =>
+        this.dispatchEntry(peer, value, this.handlers[value.type]),
+      )
+      .with({ type: "thread.delete" }, (value) =>
+        this.dispatchEntry(peer, value, this.handlers[value.type]),
+      )
       .with({ type: "thread.activate" }, (value) =>
         this.dispatchEntry(peer, value, this.handlers[value.type]),
       )

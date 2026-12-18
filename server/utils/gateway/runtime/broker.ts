@@ -16,6 +16,7 @@ import { ThreadHistoryReader } from "./thread-history-reader";
 import { McpRuntimeService } from "./mcp-runtime";
 import { AppServerFileService } from "./app-server-files";
 import { providerAdapterFor } from "../agent/provider-registry";
+import { remoteHosts } from "../state/remote-hosts";
 import { ThreadAttachmentService } from "./thread-attachments";
 
 class ThreadBroker {
@@ -141,6 +142,15 @@ class ThreadBroker {
 
   async renameThread(host: HostRecord, threadId: string, name: string) {
     return this.settings.renameThread(host, threadId, name);
+  }
+
+  async removeThread(host: HostRecord, threadId: string, mode: "archive" | "delete") {
+    const client = await this.registry.getHostClient(host);
+    const remoteKey = remoteHosts.key(host.id);
+    await client.request(mode === "archive" ? "thread/archive" : "thread/delete", { threadId });
+    if (remoteKey === null) this.registry.close(host.id, threadId);
+    else remoteHosts.forEachAlias(remoteKey, (hostId) => this.registry.close(hostId, threadId));
+    return remoteKey;
   }
 
   async listThreadTimelinePage(

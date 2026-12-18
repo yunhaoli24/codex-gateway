@@ -72,6 +72,12 @@ export const realtimeClientMessageSchema: z.ZodType<RealtimeClientMessage> = z.d
         limit: z.number().int().min(1).max(100).optional(),
       })
       .strict(),
+    z
+      .object({ type: z.literal("thread.archive"), ...requestIdField, ...threadScopeFields })
+      .strict(),
+    z
+      .object({ type: z.literal("thread.delete"), ...requestIdField, ...threadScopeFields })
+      .strict(),
     z.object({ type: z.literal("notification.webPush.configure"), ...requestIdField }).strict(),
     z
       .object({

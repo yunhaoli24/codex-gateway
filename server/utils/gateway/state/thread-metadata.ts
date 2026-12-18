@@ -3,6 +3,12 @@ import { parentThreadIdFromMetadata, subAgentThreadStore } from "./sub-agent-thr
 import type { AppServerThread } from "~~/shared/types";
 
 export const threadMetadataStore = {
+  delete(hostId: number, threadId: string) {
+    const state = currentGatewayMemoryState();
+    state.threadMetadata = state.threadMetadata.filter(
+      (thread) => thread.hostId !== hostId || thread.threadId !== threadId,
+    );
+  },
   pruneToHosts(hostIds: Set<number>) {
     currentGatewayMemoryState().threadMetadata = currentGatewayMemoryState().threadMetadata.filter(
       (thread) => hostIds.has(thread.hostId),

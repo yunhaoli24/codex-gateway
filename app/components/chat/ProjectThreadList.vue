@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import {
+  ArchiveIcon,
   Clock3Icon,
   FolderIcon,
   MessageSquareTextIcon,
   PlusIcon,
   RefreshCwIcon,
+  Trash2Icon,
 } from "@lucide/vue";
 import { storeToRefs } from "pinia";
 import { computed } from "vue";
-import { Badge } from "@codex-gateway/ui/badge";
 import { Button } from "@codex-gateway/ui/button";
 import {
   ContextMenu,
@@ -17,6 +18,8 @@ import {
   ContextMenuTrigger,
 } from "@codex-gateway/ui/context-menu";
 import { useLongPressContextMenu } from "@/composables/interactions/useLongPressContextMenu";
+import { useThreadRemoval } from "@/composables/thread/useThreadRemoval";
+import ThreadRemovalDialog from "@/components/thread/ThreadRemovalDialog.vue";
 import { useGatewayCatalogStore } from "@/stores/gateway-catalog";
 import { projectForDirectory } from "@/stores/gateway-catalog/selectors";
 import { useGatewayNavigationStore } from "@/stores/gateway-navigation";
@@ -27,6 +30,7 @@ import type { GatewayThread } from "~~/shared/types";
 const catalog = useGatewayCatalogStore();
 const navigation = useGatewayNavigationStore();
 const threadView = useGatewayThreadViewStore();
+const removal = useThreadRemoval();
 const { t } = useI18n();
 const { projects } = storeToRefs(catalog);
 const { selectedHostId, selectedCwd, selectedThreadId, threads } = storeToRefs(navigation);
@@ -72,7 +76,9 @@ function openThread(threadId: string) {
 
 <template>
   <section data-testid="project-thread-list" class="mx-auto w-full max-w-4xl">
-    <div class="mb-8 flex items-start justify-between gap-4 border-b border-hairline pb-5">
+    <div
+      class="mb-8 flex flex-col items-start justify-between gap-4 border-b border-hairline pb-5 sm:flex-row"
+    >
       <div class="min-w-0">
         <div class="mb-2 flex items-center gap-2 text-sm text-ink-muted">
           <FolderIcon class="size-4" />
@@ -104,14 +110,17 @@ function openThread(threadId: string) {
     <div v-if="sortedThreads.length" class="space-y-2">
       <ContextMenu v-for="thread in sortedThreads" :key="thread.id">
         <ContextMenuTrigger as-child>
-          <Button
-            variant="ghost"
-            :data-testid="`project-thread-row-${thread.id}`"
+          <div
+            :data-testid="`project-thread-card-${thread.id}`"
             v-bind="longPressContextMenuHandlers"
-            class="group h-auto w-full items-start justify-between gap-4 rounded-lg border border-transparent px-4 py-3 text-left font-normal hover:border-hairline hover:bg-canvas-soft"
-            @click="openThread(String(thread.id))"
+            class="group flex min-w-0 flex-col rounded-lg border border-hairline hover:bg-canvas-soft sm:flex-row sm:items-center"
           >
-            <span class="flex min-w-0 gap-3">
+            <Button
+              variant="ghost"
+              :data-testid="`project-thread-row-${thread.id}`"
+              class="h-auto min-w-0 flex-1 items-start justify-start gap-3 whitespace-normal px-4 py-3 text-left font-normal"
+              @click="openThread(String(thread.id))"
+            >
               <MessageSquareTextIcon class="mt-1 size-4 shrink-0 text-ink-muted" />
               <span class="min-w-0">
                 <span class="line-clamp-2 text-[0.9375rem] leading-6 text-ink">{{
@@ -122,11 +131,43 @@ function openThread(threadId: string) {
                   {{ formatDate(thread.recencyAt || thread.updatedAt) }}
                 </span>
               </span>
-            </span>
-            <Badge variant="secondary" class="opacity-0 transition-opacity group-hover:opacity-100">
-              {{ t("app.openThread") }}
-            </Badge>
-          </Button>
+            </Button>
+            <div
+              class="flex shrink-0 flex-wrap items-center justify-end gap-1 px-3 pb-3 sm:py-3 sm:pl-0"
+            >
+              <Button
+                variant="ghost"
+                size="sm"
+                :data-testid="`project-thread-archive-${thread.id}`"
+                @click="
+                  removal.startArchive({
+                    hostId: thread.hostId,
+                    threadId: thread.id,
+                    title: titleFor(thread),
+                  })
+                "
+              >
+                <ArchiveIcon class="size-4" />
+                {{ t("app.archiveThread") }}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                class="text-destructive hover:text-destructive"
+                :data-testid="`project-thread-delete-${thread.id}`"
+                @click="
+                  removal.startDelete({
+                    hostId: thread.hostId,
+                    threadId: thread.id,
+                    title: titleFor(thread),
+                  })
+                "
+              >
+                <Trash2Icon class="size-4" />
+                {{ t("app.deleteThread") }}
+              </Button>
+            </div>
+          </div>
         </ContextMenuTrigger>
         <ContextMenuContent class="w-40">
           <ContextMenuItem @select="navigation.setThreadPinned(String(thread.id), !thread.pinned)">
@@ -139,5 +180,12 @@ function openThread(threadId: string) {
     <div v-else class="rounded-2xl bg-canvas-soft px-5 py-4 text-[0.9375rem] leading-7 text-ink">
       {{ loading ? t("app.thinking") : t("app.noProjectThreads") }}
     </div>
+    <ThreadRemovalDialog
+      v-model:open="removal.open.value"
+      :title="removal.target.value?.title ?? ''"
+      :submitting="removal.submitting.value"
+      :permanent="removal.target.value?.mode === 'delete'"
+      @submit="removal.submitRemoval"
+    />
   </section>
 </template>

@@ -16,6 +16,7 @@ import {
 import { clearThreadGoal, getThreadGoal, setThreadGoal } from "./handlers/thread-goals";
 import { loadThreadTimelinePage } from "./handlers/thread-timeline";
 import { readThreadItems, listThreadItems } from "./handlers/thread-items";
+import { removeThread } from "./handlers/thread-removal";
 import { forkThread } from "./handlers/thread-fork";
 import { manageModelProvider } from "./handlers/model-providers";
 import {
@@ -68,6 +69,8 @@ import {
 export const realtimeMessageDispatcher = new RealtimeMessageDispatcher({
   "modelProvider.request": manageModelProvider,
   "thread.fork": forkThread,
+  "thread.archive": removeThread,
+  "thread.delete": removeThread,
   "thread.items.list": listThreadItems,
   "auth.authenticate": { auth: "public", handler: authenticatePeer },
   "host.lifecycle.subscribe": subscribeHostLifecycle,

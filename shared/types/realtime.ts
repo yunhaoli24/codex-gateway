@@ -31,6 +31,8 @@ import type { WebPushSubscription } from "../notifications/web-push";
 import type { HostUpgradeProgress } from "../host-upgrade";
 
 export type RealtimeClientMessage =
+  | { type: "thread.archive"; requestId: string; hostId: number; threadId: string }
+  | { type: "thread.delete"; requestId: string; hostId: number; threadId: string }
   | {
       type: "modelProvider.request";
       requestId: string;
@@ -382,6 +384,8 @@ export type RealtimeClientMessage =
     };
 
 export type RealtimeServerMessage =
+  | { type: "thread.removed"; hostId: number; threadId: string }
+  | { type: "thread.removal.accepted"; requestId: string; hostId: number; threadId: string }
   | { type: "thread.section.changed"; hostId: number; threadId: string; sectionId: string | null }
   | {
       type: "modelProvider.result";

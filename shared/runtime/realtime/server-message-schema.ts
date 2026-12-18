@@ -626,6 +626,14 @@ export const realtimeServerMessageSchema: z.ZodType<RealtimeServerMessage> = z.d
         ...threadOpenResultFields,
       })
       .strict(),
+    z.object({ type: z.literal("thread.removed"), ...threadScopeFields }).strict(),
+    z
+      .object({
+        type: z.literal("thread.removal.accepted"),
+        ...requestIdField,
+        ...threadScopeFields,
+      })
+      .strict(),
     z
       .object({
         type: z.literal("thread.started"),

@@ -36,6 +36,7 @@ export type GatewayDomainEventMap = {
     hostId: number | null;
     threadId: string | null;
   };
+  "thread-removed": { hostId: number; threadId: string };
   "realtime-thread-event": { event: GatewayEvent };
   "realtime-thread-events-gap": { hostId: number; threadId: string };
   "history-events-project": { events: GatewayEvent[] };

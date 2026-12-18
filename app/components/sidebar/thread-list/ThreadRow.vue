@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { StarIcon } from "@lucide/vue";
+import { ArchiveIcon, StarIcon, Trash2Icon } from "@lucide/vue";
 import { computed } from "vue";
 import { Button } from "@codex-gateway/ui/button";
 import {
@@ -32,6 +32,8 @@ const emit = defineEmits<{
   open: [];
   togglePin: [];
   rename: [];
+  archive: [];
+  delete: [];
 }>();
 
 const pressHandlers = computed(() => props.longPressHandlers ?? {});
@@ -68,6 +70,14 @@ const pressHandlers = computed(() => props.longPressHandlers ?? {});
       </ContextMenuItem>
       <ContextMenuItem @select="emit('rename')">
         {{ $t("app.renameThread") }}
+      </ContextMenuItem>
+      <ContextMenuItem @select="emit('archive')">
+        <ArchiveIcon class="mr-2 size-4" />
+        {{ $t("app.archiveThread") }}
+      </ContextMenuItem>
+      <ContextMenuItem class="text-destructive focus:text-destructive" @select="emit('delete')">
+        <Trash2Icon class="mr-2 size-4" />
+        {{ $t("app.deleteThread") }}
       </ContextMenuItem>
     </ContextMenuContent>
   </ContextMenu>

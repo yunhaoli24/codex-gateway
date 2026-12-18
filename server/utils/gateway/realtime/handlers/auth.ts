@@ -2,12 +2,18 @@ import { randomUUID } from "node:crypto";
 import type { RealtimeClientMessage } from "~~/shared/types";
 import { userStore } from "../../auth/users";
 import { notificationRealtimeEvents } from "../../notifications/notification-realtime-events";
+import { threadRemovalEvents } from "../../runtime/thread-removal-events";
 import { pinnedThreadEvents } from "../../config/pinned-thread-events";
 import { sessionRevocationEvents } from "../../auth/session-events";
 import { hashToken } from "../../storage/crypto";
 import { subscribeTerminalEvents } from "./terminal";
 import { subscribeBrowserPreviewEvents } from "./browser-preview";
-import { sendRealtimePeerMessage, stateFor, type RealtimePeer } from "../peer-state";
+import {
+  threadTopicKey,
+  sendRealtimePeerMessage,
+  stateFor,
+  type RealtimePeer,
+} from "../peer-state";
 import { threadRuntimeStatusHub } from "../../runtime/thread-runtime-status-hub";
 import { subscribeHostMfa } from "./host-mfa";
 import { threadSectionEvents } from "../../runtime/thread-section-events";
@@ -50,6 +56,14 @@ export function authenticatePeer(
     }),
     pinnedThreadsUnsubscribe: pinnedThreadEvents.subscribe(user.id, (type) => {
       sendRealtimePeerMessage(peer, { type });
+    }),
+    threadRemovalUnsubscribe: threadRemovalEvents.subscribe(user.id, (event) => {
+      const key = threadTopicKey(event.hostId, event.threadId);
+      current.threadActivations.get(key)?.abort();
+      current.threadActivations.delete(key);
+      current.threadUnsubscribers.get(key)?.();
+      current.threadUnsubscribers.delete(key);
+      sendRealtimePeerMessage(peer, event);
     }),
     threadSectionsUnsubscribe: threadSectionEvents.subscribe(
       user.id,

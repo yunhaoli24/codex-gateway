@@ -185,6 +185,8 @@ watch(
               "
               @toggle-pin="controller.toggleThreadPin(String(thread.id), !thread.pinned)"
               @rename="controller.rename({ ...thread, hostId: project.hostId })"
+              @archive="controller.archive({ ...thread, hostId: project.hostId })"
+              @delete="controller.deleteThread({ ...thread, hostId: project.hostId })"
             />
           </template>
           <div

@@ -22,6 +22,10 @@ export const threadSnapshotStore = {
     snapshots.set(hostId, threadId, snapshot);
   },
 
+  deleteThread(remoteKey: string, threadId: string) {
+    snapshots.deleteThread(remoteKey, threadId);
+  },
+
   deleteForRemote(remoteKey: string) {
     snapshots.deleteForRemote(remoteKey);
   },

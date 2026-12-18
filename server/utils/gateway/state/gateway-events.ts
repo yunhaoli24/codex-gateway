@@ -25,6 +25,10 @@ interface ThreadReplay {
 const replay = new RemoteThreadCache<ThreadReplay>(SERVER_THREAD_CACHE_IDLE_MS);
 
 export const gatewayEventStore = {
+  deleteThread(remoteKey: string, threadId: string) {
+    replay.deleteThread(remoteKey, threadId);
+  },
+
   deleteForRemote(remoteKey: string) {
     replay.deleteForRemote(remoteKey);
   },

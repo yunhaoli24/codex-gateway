@@ -41,6 +41,10 @@ export class RemoteThreadCache<Value extends object> {
       .map((entry) => ({ ...entry, hostId }));
   }
 
+  deleteThread(remoteKey: string, threadId: string) {
+    this.cache.delete(`${remoteKey}:${threadId}`);
+  }
+
   deleteForRemote(remoteKey: string) {
     for (const [key, entry] of this.cache) {
       if (entry.remoteKey === remoteKey) this.cache.delete(key);

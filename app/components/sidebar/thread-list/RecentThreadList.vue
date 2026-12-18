@@ -23,6 +23,8 @@ const emit = defineEmits<{
   open: [thread: RecentThread];
   pin: [thread: RecentThread];
   rename: [thread: RecentThread];
+  archive: [thread: RecentThread];
+  delete: [thread: RecentThread];
 }>();
 
 function subtitle(thread: RecentThread) {
@@ -53,6 +55,8 @@ function subtitle(thread: RecentThread) {
         @open="emit('open', thread)"
         @toggle-pin="emit('pin', thread)"
         @rename="emit('rename', thread)"
+        @archive="emit('archive', thread)"
+        @delete="emit('delete', thread)"
       />
     </div>
   </section>
