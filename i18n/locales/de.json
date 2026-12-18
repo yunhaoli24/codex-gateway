@@ -562,6 +562,7 @@
     "errorProxy": "Proxy",
     "errorProxyEnabled": "aktiviert",
     "errorProxyNone": "keiner",
+    "hideProject": "Projekt ausblenden",
     "addProject": "Projekt hinzufügen",
     "addProjectDescription": "Wähle ein Remote-Arbeitsverzeichnis auf {host}. Die Verzeichnisgruppen ergeben sich aus den Codex-Unterhaltungen.",
     "projectDirectoryNavigationHint": "Klicken Sie auf einen Ordner, um ihn auszuwählen. Öffnen Sie ihn per Doppelklick oder mit der Eingabetaste.",

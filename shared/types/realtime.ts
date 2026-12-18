@@ -421,7 +421,7 @@ export type RealtimeServerMessage =
       notification: ServerNotification;
     }
   | {
-      type: "config.pinnedThreads.changed";
+      type: "config.pinnedThreads.changed" | "config.sidebar.changed";
     }
   | {
       type: "thread.runtime.snapshot";

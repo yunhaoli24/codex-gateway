@@ -19,6 +19,7 @@ export interface HostTreeController {
   deleteHost: (hostId: number) => void;
   monitorHost: (hostId: number) => void;
   selectProject: (project: ProjectRecord, event: MouseEvent) => void;
+  hideProject: (project: ProjectRecord) => void;
   startThreadInProject: (project: ProjectRecord) => void;
   openThread: (threadId: string, context: { hostId: number; cwd: string }) => void;
   toggleThreadPin: (threadId: string, pinned: boolean) => void;

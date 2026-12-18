@@ -107,6 +107,7 @@ export function runtimeConfigFromMemory(): GatewayConfig {
       hasPassword: Boolean(host.password),
     })),
     pinnedThreads: state.pinnedThreads,
+    hiddenProjects: state.hiddenProjects,
     notifications: normalizeNotificationSettings(state.notifications),
   };
 }

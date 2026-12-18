@@ -85,6 +85,9 @@ export function createRealtimeServerMessageDispatcher(ctx: RealtimeServerMessage
       .with({ type: "config.pinnedThreads.changed" }, () =>
         gatewayDomainEvents.emit("pinned-threads-invalidated"),
       )
+      .with({ type: "config.sidebar.changed" }, () =>
+        gatewayDomainEvents.emit("sidebar-config-invalidated"),
+      )
       .with({ type: "error" }, (error) => handleRealtimeError(ctx, error))
       .with({ type: "pong" }, ({ nonce }) => ctx.acknowledgePong(nonce))
       .with(

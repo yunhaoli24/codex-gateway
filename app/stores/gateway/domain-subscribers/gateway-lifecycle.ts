@@ -58,7 +58,7 @@ export function registerGatewayLifecycleSubscribers() {
   gatewayDomainEvents.on("pinned-threads-invalidated", () => {
     const navigation = useGatewayNavigationStore();
     void useGatewayConfigStore()
-      .refreshPinnedThreads()
+      .refreshSidebarConfig()
       .then(async () => {
         // The server projection is the only pin authority for GatewayThread. Refetch the selected
         // catalog instead of re-projecting app-server data in the browser after a cross-tab update.
@@ -68,8 +68,16 @@ export function registerGatewayLifecycleSubscribers() {
         console.warn("[gateway] failed to refresh pinned threads", error);
       });
   });
+  gatewayDomainEvents.on("sidebar-config-invalidated", () => {
+    void useGatewayConfigStore()
+      .refreshSidebarConfig()
+      .catch((error: unknown) => {
+        useGatewayBootstrapStore().setError(error instanceof Error ? error.message : String(error));
+      });
+  });
   gatewayDomainEvents.on("realtime-reconnected", () => {
     useGatewayBrowserStore().resetRuntime();
+    gatewayDomainEvents.emit("sidebar-config-invalidated");
     // Settings can change in another Codex client without a subscribed notification. Refresh only
     // that metadata here; activating a full snapshot would race replay and discard accepted
     // client-only items such as steer messages. A thread.events.gap remains the sole owner of

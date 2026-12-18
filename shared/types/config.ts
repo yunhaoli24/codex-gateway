@@ -25,5 +25,6 @@ export interface GatewayConfig {
   version: 2;
   hosts: HostRecord[];
   pinnedThreads: PinnedThreadRecord[];
+  hiddenProjects: { hostId: number; cwd: string }[];
   notifications: GatewayNotificationSettings;
 }

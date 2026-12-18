@@ -460,6 +460,7 @@ export const realtimeServerMessageSchema: z.ZodType<RealtimeServerMessage> = z.d
       .object({ type: z.literal("notification.published"), notification: notificationSchema })
       .strict(),
     z.object({ type: z.literal("config.pinnedThreads.changed") }).strict(),
+    z.object({ type: z.literal("config.sidebar.changed") }).strict(),
     z
       .object({
         type: z.literal("thread.runtime.snapshot"),

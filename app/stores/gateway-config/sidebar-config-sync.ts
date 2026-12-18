@@ -2,9 +2,7 @@ import type { GatewayConfig } from "~~/shared/types";
 import { useAuthStore } from "@/stores/auth";
 import { gatewayApi } from "@/utils/gateway-api";
 
-export function createPinnedThreadSync(options: {
-  apply: (pinnedThreads: GatewayConfig["pinnedThreads"]) => void;
-}) {
+export function createSidebarConfigSync(options: { apply: (config: GatewayConfig) => void }) {
   let pending: Promise<void> | null = null;
   let refreshAgain = false;
   let resetEpoch = 0;
@@ -30,7 +28,7 @@ export function createPinnedThreadSync(options: {
       refreshAgain = false;
       const config = await gatewayApi<GatewayConfig>("/api/config/export");
       if (!auth.isCurrentSession(sessionEpoch) || currentResetEpoch !== resetEpoch) return;
-      options.apply(config.pinnedThreads);
+      options.apply(config);
     } while (refreshAgain);
   }
 
