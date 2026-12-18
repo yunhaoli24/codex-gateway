@@ -79,6 +79,7 @@ test("new threads display and inherit the remote Codex defaults", async ({
     .getByTestId("project-thread-list")
     .getByRole("button", { name: "新建", exact: true })
     .click();
+  await waitForSelectedThreadId(page);
   await expect(page.getByPlaceholder("输入后续修改要求")).toBeVisible();
 
   const picker = page.getByTestId("model-select");
