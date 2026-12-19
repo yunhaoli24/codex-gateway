@@ -296,7 +296,7 @@ export function createThreadOpenActions() {
     async startThread(
       options: ComposerTurnOptions = {},
       context?: { hostId?: number; cwd?: string | null },
-    ) {
+    ): Promise<string | null> {
       const navigation = useGatewayNavigationStore();
       cacheSelectedThreadView();
       const viewEpoch = beginViewTransition();
@@ -305,10 +305,10 @@ export function createThreadOpenActions() {
         navigation.selectedCwd = context.cwd ?? null;
         clearCurrentThreadView();
       }
-      if (navigation.selectedHostId === null) return;
+      if (navigation.selectedHostId === null) return null;
       const sessionIsCurrent = captureSessionEpoch();
       const result = await requestStartThread(options);
-      if (!sessionIsCurrent() || !isCurrentViewTransition(viewEpoch)) return;
+      if (!sessionIsCurrent() || !isCurrentViewTransition(viewEpoch)) return null;
       const threadId = applyStartedThreadResult(result);
       cacheSelectedThreadView();
       rememberOpenThread(threadId);
@@ -324,7 +324,9 @@ export function createThreadOpenActions() {
       // before refreshing the sidebar catalog: that secondary RPC may be slow while a host has
       // just upgraded/restarted, but it must not leave a successfully created thread unreachable.
       await navigation.listThreads();
+      if (!sessionIsCurrent() || !isCurrentViewTransition(viewEpoch)) return null;
       cacheSelectedThreadView();
+      return threadId;
     },
   };
 }

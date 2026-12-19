@@ -28,6 +28,7 @@ const {
   handlePrimaryAction,
   hasComposerInput,
   interruptingTurn,
+  startingThread,
   isThreadRunning,
   labelEffortOption,
   loadingModels,
@@ -92,7 +93,7 @@ const {
     :selected-approval-mode="selectedApprovalMode"
     :selected-provider="selectedProvider"
     :provider-options="providerOptions"
-    :can-select-provider="selectedThreadId === null"
+    :can-select-provider="selectedThreadId === null && !startingThread"
     :selected-thread-token-usage="selectedThreadTokenUsage"
     :models="models"
     :loading-models="loadingModels"
@@ -110,6 +111,7 @@ const {
     :can-interrupt-turn="canInterruptTurn"
     :can-use-primary-action="canUsePrimaryAction"
     :interrupting-turn="interruptingTurn"
+    :starting-thread="startingThread"
     :selected-thread-status="selectedThreadStatus"
     :send-button-label="sendButtonLabel"
     @deactivate-plan="deactivatePlanMode"

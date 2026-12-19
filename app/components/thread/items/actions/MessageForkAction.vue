@@ -46,7 +46,10 @@ async function fork() {
     // Official fork boundaries are Turns, not items. A user-message fork keeps earlier history
     // and stages its text/images in the new draft; it never rewrites or resends the original.
     if (draft !== null)
-      useGatewayComposerStore().saveComposerDraft(hostId, result.thread.id, draft);
+      useGatewayComposerStore().saveComposerDraft(
+        { hostId, threadId: result.thread.id, cwd: result.thread.cwd },
+        draft,
+      );
     // Completing a fork must not undo navigation that happened while SSH/RPC was busy.
     if (views.viewEpoch !== epoch) return;
     await views.openThread(result.thread.id, {
