@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { reasoningSummarySchema } from "../reasoning-summary";
-import { sandboxPolicySchema } from "../permissions";
+import { approvalsReviewerSchema, sandboxPolicySchema } from "../permissions";
 import { threadEnvironmentSchema } from "../environments";
 import type {
   ApprovalPolicy,
@@ -76,6 +76,7 @@ const appServerThreadSettingsSchema = z
     effort: z.string().nullable().optional(),
     summary: reasoningSummarySchema.nullable(),
     approvalPolicy: z.unknown(),
+    approvalsReviewer: approvalsReviewerSchema,
     sandboxPolicy: sandboxPolicySchema,
     collaborationMode: appServerCollaborationModeSchema,
     environments: z.array(threadEnvironmentSchema).nullable(),
@@ -105,6 +106,7 @@ export function threadSettingsFromAppServer(value: unknown): ThreadSettingsState
     effort: parsed.data.effort ?? null,
     summary: parsed.data.summary,
     approvalPolicy: approvalPolicyFromAppServer(parsed.data.approvalPolicy),
+    approvalsReviewer: parsed.data.approvalsReviewer,
     sandboxPolicy: parsed.data.sandboxPolicy,
     collaborationMode: threadCollaborationModeFromAppServer(parsed.data.collaborationMode),
     environments: parsed.data.environments,

@@ -183,6 +183,7 @@ export type RealtimeClientMessage =
       effort?: ReasoningEffort | null;
       summary?: ReasoningSummary | null;
       approvalPolicy?: ApprovalPolicy | null;
+      approvalsReviewer?: ComposerTurnOptions["approvalsReviewer"];
       sandbox?: import("../permissions").SandboxMode;
     }
   | {

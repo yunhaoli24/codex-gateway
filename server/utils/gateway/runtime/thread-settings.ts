@@ -38,6 +38,7 @@ export class ThreadSettingsService {
     if ("summary" in input) params.summary = input.summary;
     if ("environments" in input) params.environments = input.environments;
     if ("approvalPolicy" in input) params.approvalPolicy = input.approvalPolicy;
+    if ("approvalsReviewer" in input) params.approvalsReviewer = input.approvalsReviewer;
     if ("sandboxPolicy" in input) params.sandboxPolicy = input.sandboxPolicy;
     if (input.collaborationMode !== null && input.collaborationMode !== undefined) {
       params.collaborationMode = buildAppServerCollaborationMode(input.collaborationMode);

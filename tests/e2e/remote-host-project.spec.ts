@@ -107,12 +107,12 @@ test("new threads display and inherit the remote Codex defaults", async ({
   expect(threadStart.effort).toBeUndefined();
 });
 
-test("permission presets persist approval and sandbox together across reloads", async ({
+test("permission presets persist approval reviewer and sandbox together across reloads", async ({
   page,
   remoteWorkspace,
 }) => {
   await openApp(page, { interceptRealtime: false });
-  const { project } = await remoteWorkspace.provision();
+  const { host, project } = await remoteWorkspace.provision();
   await page.getByTestId(`project-button-${project.remotePath}`).click();
   await page
     .getByTestId("project-thread-list")
@@ -123,10 +123,10 @@ test("permission presets persist approval and sandbox together across reloads", 
   const menu = page.locator('[data-slot="popover-content"]');
 
   for (const preset of [
-    { label: "完全访问", policy: "never" },
-    { label: "请求审批", policy: "untrusted" },
-    { label: "帮我审批", policy: "on-request" },
-    { label: "完全访问", policy: "never" },
+    { label: "完全访问", policy: "never", reviewer: "user" },
+    { label: "请求审批", policy: "untrusted", reviewer: "user" },
+    { label: "帮我审批", policy: "on-request", reviewer: "auto_review" },
+    { label: "完全访问", policy: "never", reviewer: "user" },
   ]) {
     await picker.click();
     const saved = page.waitForResponse(
@@ -143,6 +143,7 @@ test("permission presets persist approval and sandbox together across reloads", 
       .poll(() => page.evaluate(() => window.__codexGatewayE2e?.composer.selectedThreadSettings))
       .toMatchObject({
         approvalPolicy: preset.policy,
+        approvalsReviewer: preset.reviewer,
         sandboxPolicy:
           preset.policy === "never"
             ? { type: "dangerFullAccess" }
@@ -164,6 +165,33 @@ test("permission presets persist approval and sandbox together across reloads", 
   await expect
     .poll(() => page.evaluate(() => window.__codexGatewayE2e?.composer.selectedThreadSettings))
     .toMatchObject({ approvalPolicy: "never", sandboxPolicy: { type: "dangerFullAccess" } });
+
+  await picker.click();
+  const automatic = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/api/threads/settings") && response.request().method() === "POST",
+  );
+  await menu.getByRole("button", { name: /^帮我审批/ }).click();
+  expect((await automatic).ok()).toBe(true);
+  await page.keyboard.press("Escape");
+  await authenticatedFetch(
+    page,
+    {
+      url: "/api/threads/settings",
+      method: "POST",
+      body: { hostId: host.id, threadId, approvalsReviewer: "user" },
+    },
+    () => undefined,
+  );
+  await reloadApp(page);
+  await expect(picker).toHaveAttribute("title", "自定义");
+  await expect
+    .poll(() => page.evaluate(() => window.__codexGatewayE2e?.composer.selectedThreadSettings))
+    .toMatchObject({
+      approvalPolicy: "on-request",
+      approvalsReviewer: "user",
+      sandboxPolicy: { type: "workspaceWrite" },
+    });
 });
 
 test("references real project files as structured turn context", async ({

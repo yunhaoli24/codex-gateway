@@ -12,7 +12,12 @@ import {
 } from "~~/shared/runtime/app-server";
 import { normalizeTokenUsage } from "~~/shared/token-usage";
 import { DEFAULT_REASONING_SUMMARY } from "~~/shared/reasoning-summary";
-import { sandboxPolicySchema, type SandboxMode } from "~~/shared/permissions";
+import {
+  approvalsReviewerSchema,
+  sandboxPolicySchema,
+  type ApprovalsReviewer,
+  type SandboxMode,
+} from "~~/shared/permissions";
 import { recordFromUnknown } from "~~/shared/utils/records";
 import type { TurnStartInput } from "../runtime/types";
 
@@ -66,6 +71,7 @@ export function buildTurnStartParams(
 
 export function buildThreadStartParams(
   input: Pick<TurnStartInput, "cwd" | "model" | "effort" | "summary" | "approvalPolicy"> & {
+    approvalsReviewer?: ApprovalsReviewer;
     sandbox?: SandboxMode;
   },
 ) {
@@ -73,6 +79,7 @@ export function buildThreadStartParams(
     cwd: input.cwd === "" ? undefined : input.cwd,
     model: input.model === "" ? undefined : input.model,
     approvalPolicy: input.approvalPolicy ?? undefined,
+    approvalsReviewer: input.approvalsReviewer,
     sandbox: input.sandbox,
     // thread/start has no top-level effort/summary fields. Its official per-thread config overlay
     // also covers Goal-only sessions before the first explicit turn/start; it never writes TOML.
@@ -124,6 +131,10 @@ export function extractThreadSettings(source: unknown): ThreadSettingsState {
     approvalPolicy: normalizeApprovalPolicy(
       threadSettings?.approvalPolicy ?? sourceRecord?.approvalPolicy,
     ),
+    approvalsReviewer:
+      approvalsReviewerSchema.safeParse(
+        threadSettings?.approvalsReviewer ?? sourceRecord?.approvalsReviewer,
+      ).data ?? null,
     sandboxPolicy: sandbox.success ? sandbox.data : null,
     collaborationMode: resumedCollaborationMode,
     environments: (() => {
