@@ -62,7 +62,10 @@ async function submit() {
 </script>
 
 <template>
-  <div class="mt-4 max-w-3xl rounded-xl border border-primary/20 bg-primary/5 p-4 text-ink">
+  <div
+    data-testid="async-user-question-card"
+    class="mt-4 max-w-3xl rounded-xl border border-primary/20 bg-primary/5 p-4 text-ink"
+  >
     <div class="flex items-center gap-2 text-sm font-medium text-primary">
       <MessageSquareIcon class="size-4 shrink-0" />
       <span>{{ t("app.asyncUserQuestion") }}</span>
@@ -76,7 +79,9 @@ async function submit() {
         :key="`${item.id}-${index}`"
         class="rounded-lg bg-surface/80 p-3"
       >
-        <div class="text-sm font-medium">{{ question.title }}</div>
+        <div data-testid="async-user-question-title" class="text-sm font-medium">
+          {{ question.title }}
+        </div>
         <div v-if="question.options?.length" class="mt-2 flex flex-wrap gap-2">
           <Button
             v-for="option in question.options"

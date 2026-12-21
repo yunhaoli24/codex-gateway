@@ -19,6 +19,8 @@ for (const removal of [
     const remainingThreadId = await remoteWorkspace.startThread(project.remotePath);
     await page.getByTestId(`project-button-${project.remotePath}`).click();
     await expect(page.getByTestId("project-thread-list")).toBeVisible();
+    // Provisioning uses the desktop settings surface, then the user changes the browser width
+    // before opening the project thread list.
     await page.setViewportSize({ width: removal.width, height: removal.height });
     const card = page.getByTestId(`project-thread-card-${threadId}`);
     const action = page.getByTestId(`project-thread-${removal.mode}-${threadId}`);

@@ -66,9 +66,11 @@ test("opens a running conversation in a fresh mobile browser and receives its li
       .locator("[data-row-key]")
       .filter({
         has: mobilePage.getByTestId("command-status-completed"),
-        hasText: script,
       })
       .last();
+    // The command row is identified by its real completion state. The rendered command text is
+    // normalized by App Server and may omit or rewrite a temporary absolute path.
+    await expect(command).toBeVisible({ timeout: AGENT_OUTPUT_TIMEOUT_MS });
     await revealVirtualizedChatLocator(mobilePage, command);
     await command.getByRole("button").first().click();
     await expect(command.locator("pre")).toContainText(`${marker}-tail`);

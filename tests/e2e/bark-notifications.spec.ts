@@ -154,7 +154,10 @@ test("plan-mode user questions render and notify through Sonner and Bark", async
     );
   await page.getByTestId("send-turn-button").click();
 
-  const requestCard = page.getByTestId("chat-scroll-area").getByText(question, { exact: true });
+  const requestCard = page
+    .getByTestId("async-user-question-card")
+    .getByTestId("async-user-question-title")
+    .filter({ hasText: question });
   const requestToast = page.locator("[data-sonner-toast]").filter({ hasText: "等待回答" });
   await Promise.all([
     expect(requestCard).toBeVisible({ timeout: AGENT_OUTPUT_TIMEOUT_MS }),

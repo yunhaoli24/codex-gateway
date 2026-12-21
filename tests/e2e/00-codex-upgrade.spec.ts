@@ -337,8 +337,11 @@ rm -f "$daemon_dir"/loaded-threads.json
 mkdir -p "$daemon_dir"
 nohup ${codexBin} app-server --listen unix:// >"$daemon_dir/e2e-app-server.log" 2>&1 </dev/null &
 external_pid=$!
-for i in $(seq 1 100); do
-  [ ! -S "$socket" ] || break
+for i in $(seq 1 300); do
+  # A socket pathname can appear before app-server has completed its startup
+  # handshake. Give the real process the same 30-second startup window as the
+  # official daemon and keep checking that it remains alive.
+  [ -S "$socket" ] && sleep 0.2 && [ -S "$socket" ] && break
   kill -0 "$external_pid"
   sleep 0.1
 done

@@ -6,6 +6,9 @@ project_dir="$(cd "$script_dir/../.." && pwd)"
 compose_file="$script_dir/docker-compose.yml"
 project_name="${E2E_COMPOSE_PROJECT_NAME:-codex-gateway-e2e}"
 compose=(docker compose --ansi never --progress quiet -p "$project_name" -f "$compose_file")
+summary_file="$project_dir/test-results/e2e-summary.txt"
+mkdir -p "$project_dir/test-results"
+printf 'E2E started: %s\n' "$(date -Is)" >"$summary_file"
 
 if [ "${1:-}" = "--turn" ]; then
   export E2E_CODEX_TURN=1
@@ -29,6 +32,7 @@ export E2E_SUPPORTED_CODEX_VERSION="$(
 
 cleanup() {
   local status=$?
+  printf 'E2E exit code: %s\n' "$status" >>"$summary_file"
   if [ "$status" -ne 0 ]; then
     "${compose[@]}" logs --no-color \
       gateway-under-test ssh-target ssh-target-legacy-node ssh-target-npm-codex \
@@ -48,5 +52,5 @@ trap cleanup EXIT
 "${compose[@]}" up -d --wait \
   gateway-under-test browser-preview-ingress
 "${compose[@]}" run --rm test-runner \
-  bash -lc 'exec pnpm exec playwright test --reporter=dot "$@"' \
+  bash -lc 'pnpm exec playwright test --reporter=line "$@" | tee /workspace/codex-gateway/test-results/e2e-live.log; status=${PIPESTATUS[0]}; printf "Playwright exit code: %s\\n" "$status" >> /workspace/codex-gateway/test-results/e2e-summary.txt; exit "$status"' \
   e2e "$@"
