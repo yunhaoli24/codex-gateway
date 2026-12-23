@@ -37,6 +37,19 @@ export function createMarkdownRenderer(): MarkdownRenderer {
     trust: false,
   });
 
+  // Sandbox files live on the SSH host. Use the authenticated file viewer on click,
+  // not an <img> request to the Gateway origin or a custom browser protocol.
+  const defaultImage = markdown.renderer.rules.image;
+  markdown.renderer.rules.image = (tokens, index, options, env, self) => {
+    const token = tokens[index];
+    const path = sandboxPath(token?.attrGet("src"));
+    if (token && path) {
+      const escape = markdown.utils.escapeHtml;
+      return `<a href="${escape(path)}">${escape(token.content || path)}</a>`;
+    }
+    return defaultImage?.(tokens, index, options, env, self) ?? "";
+  };
+
   const defaultFenceRenderer = markdown.renderer.rules.fence;
   markdown.renderer.rules.fence = (tokens, index, options, environment, self) => {
     const token = tokens[index];
@@ -50,7 +63,43 @@ export function createMarkdownRenderer(): MarkdownRenderer {
   };
 
   function parse(content: string) {
-    return markdown.parse(content, {});
+    const tokens = markdown.parse(content, {});
+    // Only recover an empty destination from an unambiguous, literal filename
+    // in this message. Generic labels such as "PDF" cannot identify a file.
+    let paths: Set<string> | undefined;
+    for (const block of tokens) {
+      block.children?.forEach((token, index, children) => {
+        if (token.type !== "link_open") return;
+        const href = token.attrGet("href");
+        const path = sandboxPath(href);
+        if (path) token.attrSet("href", path);
+        if (href !== "") return;
+        paths ??= new Set(
+          tokens.flatMap((t) =>
+            t.type === "fence" && /^(?:text|plaintext)?$/.test(t.info.trim())
+              ? t.content
+                  .split("\n")
+                  .map((line) => line.trim())
+                  .filter((line) => /^\/[^/\\]/.test(line) && !line.includes("\\"))
+              : [],
+          ),
+        );
+        const label = children[index + 1]?.content;
+        const matches =
+          label &&
+          label.includes(".") &&
+          !label.includes("/") &&
+          children[index + 2]?.type === "link_close"
+            ? [...paths].filter((candidate) => candidate.endsWith("/" + label))
+            : [];
+        if (matches.length === 1 && matches[0]) {
+          token.attrSet("href", matches[0].split("/").map(encodeURIComponent).join("/"));
+        } else {
+          token.attrs = null;
+        }
+      });
+    }
+    return tokens;
   }
 
   function renderTokens(tokens: ReturnType<typeof parse>) {
@@ -84,4 +133,10 @@ export function createMarkdownRenderer(): MarkdownRenderer {
       return renderTokens(tokens);
     },
   };
+}
+
+function sandboxPath(value: unknown) {
+  return typeof value === "string" && /^sandbox:\/[^/\\]/i.test(value) && !value.includes("\\")
+    ? value.slice("sandbox:".length)
+    : null;
 }

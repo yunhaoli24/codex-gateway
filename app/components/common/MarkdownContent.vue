@@ -5,6 +5,7 @@ import { computed, ref } from "vue";
 import { parseRemoteFileLink } from "@/utils/file-preview-links";
 import { escapeHtml, highlightCode, normalizeLanguage } from "@/utils/code-highlight";
 import { useFilePreviewContext } from "@/composables/files/useFilePreviewContext";
+import { useRemoteDownload } from "@/composables/files/useRemoteDownload";
 import { useGatewayFileWorkspaceStore } from "@/stores/file-workspace";
 import { useStreamRenderScheduler } from "@/composables/rendering/useStreamRenderScheduler";
 
@@ -26,6 +27,7 @@ const markdown = createMarkdownRenderer();
 
 const root = ref<HTMLElement | null>(null);
 const filePreviewContext = useFilePreviewContext();
+const { downloadFile } = useRemoteDownload();
 const fileWorkspace = useGatewayFileWorkspaceStore();
 const markdownScheduler = useStreamRenderScheduler({
   source: () => [props.content || "", props.diffLanguage] as const,
@@ -121,7 +123,12 @@ function handleClick(event: MouseEvent) {
   if (!anchor || !filePreviewContext) {
     return;
   }
-  const target = parseRemoteFileLink(anchor.href, window.location.href);
+  // anchor.href has already resolved relative paths against the web page, not the thread.
+  const target = parseRemoteFileLink(
+    anchor.getAttribute("href") ?? "",
+    window.location.href,
+    filePreviewContext.cwd.value,
+  );
   if (!target) {
     return;
   }
@@ -131,6 +138,10 @@ function handleClick(event: MouseEvent) {
     return;
   }
   event.preventDefault();
+  if (/\.(?:zip|tar|gz|xz|bz2|7z|rar|h5|hdf5)$/i.test(target.path)) {
+    void downloadFile(hostId, target.path);
+    return;
+  }
   void fileWorkspace.openFile({
     hostId,
     cwd: filePreviewContext.cwd.value,

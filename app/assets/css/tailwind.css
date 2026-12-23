@@ -300,7 +300,7 @@
     @apply my-4 border-l-4 border-hairline pl-4 text-ink-muted;
   }
 
-  .markdown-content a {
+  .markdown-content a[href] {
     @apply font-medium text-primary underline underline-offset-4;
   }
 

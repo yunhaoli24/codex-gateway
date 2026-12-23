@@ -150,7 +150,7 @@ test("plan-mode user questions render and notify through Sonner and Bark", async
   await page
     .getByPlaceholder("输入后续修改要求")
     .fill(
-      `先不要制定计划或回复正文。立即调用 request_user_input_async，只询问“${question}”，提供“方案 A”和“方案 B”两个选项。问题文字必须完整使用给定内容。`,
+      `制定计划前需要我先做一个选择。请调用 request_user_input_async 工具弹出交互式选择卡片，问题为“${question}”，选项为“方案 A”和“方案 B”。请等待我点击选项，不要用普通文本或 Markdown 列出选项。`,
     );
   await page.getByTestId("send-turn-button").click();
 

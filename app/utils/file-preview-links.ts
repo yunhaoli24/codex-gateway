@@ -5,20 +5,24 @@ export interface RemoteFileLinkTarget {
 
 const browserOwnedPath = /^(?:\/$|\/(?:_nuxt|api|favicon\.ico|robots\.txt)(?:\/|$))/;
 
-export function parseRemoteFileLink(href: string, baseHref: string): RemoteFileLinkTarget | null {
-  let url: URL;
+export function parseRemoteFileLink(
+  href: string,
+  baseHref: string,
+  cwd: string | null,
+): RemoteFileLinkTarget | null {
+  if (!href || /^[#?]/.test(href)) return null;
+  let decodedPath: string;
   try {
-    url = new URL(href, baseHref);
+    const base = new URL(baseHref);
+    if (cwd !== null && cwd.startsWith("/"))
+      base.pathname = cwd.split("/").map(encodeURIComponent).join("/").replace(/\/?$/, "/");
+    const url = new URL(href, base);
+    if (url.origin !== base.origin || url.protocol !== base.protocol) return null;
+    decodedPath = decodeURIComponent(url.pathname);
   } catch {
     return null;
   }
 
-  const base = new URL(baseHref);
-  if (url.origin !== base.origin) {
-    return null;
-  }
-
-  const decodedPath = decodeURIComponent(url.pathname);
   const { path, line } = splitLineSuffix(decodedPath);
   if (browserOwnedPath.test(path)) {
     return null;

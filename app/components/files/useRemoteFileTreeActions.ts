@@ -5,7 +5,7 @@ import ensureError from "ensure-error";
 import { useGatewayFileWorkspaceStore } from "@/stores/file-workspace";
 import type { RemoteDeleteTarget } from "@/stores/file-workspace/types";
 import { gatewayErrorMessage } from "@/utils/gateway-error";
-import { downloadRemoteFile, downloadRemoteFolder } from "@/utils/remote-file-transport";
+import { useRemoteDownload } from "@/composables/files/useRemoteDownload";
 
 export function useRemoteFileTreeActions(options: {
   hostId: MaybeRefOrGetter<number>;
@@ -28,27 +28,7 @@ export function useRemoteFileTreeActions(options: {
     }
   }
 
-  async function downloadFile(path: string) {
-    try {
-      const blob = await downloadRemoteFile(toValue(options.hostId), path);
-      saveBlob(blob, fileName(path));
-    } catch (error) {
-      toast.error(t("app.downloadFileFailed"), { description: errorMessage(error) });
-    }
-  }
-
-  async function downloadFolder(path: string) {
-    try {
-      const blob = await downloadRemoteFolder(
-        toValue(options.hostId),
-        toValue(options.rootPath),
-        path,
-      );
-      saveBlob(blob, `${fileName(path)}.zip`);
-    } catch (error) {
-      toast.error(t("app.downloadFolderZipFailed"), { description: errorMessage(error) });
-    }
-  }
+  const { downloadFile, downloadFolder } = useRemoteDownload();
 
   function requestDelete(target: RemoteDeleteTarget) {
     pendingDelete.value = { ...target, ...workspaceScope() };
@@ -104,30 +84,13 @@ export function useRemoteFileTreeActions(options: {
     pendingDelete,
     deleting,
     copyAbsolutePath,
-    downloadFile,
-    downloadFolder,
+    downloadFile: (path: string) => downloadFile(toValue(options.hostId), path),
+    downloadFolder: (path: string) =>
+      downloadFolder(toValue(options.hostId), toValue(options.rootPath), path),
     requestDelete,
     cancelDelete,
     confirmDelete,
   };
-}
-
-function saveBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 0);
-}
-
-function fileName(path: string) {
-  return (
-    path
-      .split("/")
-      .filter((part) => part !== "")
-      .pop() ?? "download"
-  );
 }
 
 function errorMessage(error: unknown) {
