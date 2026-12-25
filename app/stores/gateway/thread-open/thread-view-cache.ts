@@ -151,7 +151,10 @@ export function removeThreadView(hostId: number, threadId: string) {
   const key = threadViewKey(hostId, threadId);
   const { [key]: _removed, ...remaining } = views.threadViews;
   views.threadViews = remaining;
-  if (_removed !== undefined) threadViewSubscriptionLeases.release(hostId, threadId);
+  if (_removed !== undefined) {
+    views.forgetExpandedTurn(hostId, threadId);
+    threadViewSubscriptionLeases.release(hostId, threadId);
+  }
 }
 
 export function appendEventToThreadView(event: GatewayEvent) {

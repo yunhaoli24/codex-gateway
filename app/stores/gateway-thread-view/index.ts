@@ -113,6 +113,10 @@ export const useGatewayThreadViewStore = defineStore("gateway-thread-view", () =
     if (selected) history.value = projected;
   }
 
+  function forgetExpandedTurn(hostId: number, threadId: string) {
+    expandedTurnsByThread.delete(`${hostId}:${threadId}`);
+  }
+
   return {
     threadViews,
     subAgentPanels,
@@ -131,6 +135,7 @@ export const useGatewayThreadViewStore = defineStore("gateway-thread-view", () =
     visibleSubAgentPanels,
     expandedTurnId,
     setExpandedTurn,
+    forgetExpandedTurn,
     setHistory,
     resetCurrentView,
     resetState,
