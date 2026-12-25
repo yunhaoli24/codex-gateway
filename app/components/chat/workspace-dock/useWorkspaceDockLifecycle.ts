@@ -28,6 +28,10 @@ export function useWorkspaceDockLifecycle(options: {
   // persists the layout being left, even after navigation refs already point at the next thread.
   const activeScopeKey = options.scopeKey.value;
   let disposables: Array<{ dispose(): void }> = [];
+  // Dockview can emit ready/remove events while a keyed workspace is being replaced. Async
+  // restoration must stop at that boundary, otherwise an old API can retain its Vue renderer
+  // registry after the component has already unmounted.
+  let disposed = false;
   const persistence = useDockLayoutPersistence({
     api,
     activeScopeKey: () => activeScopeKey,
@@ -40,6 +44,7 @@ export function useWorkspaceDockLifecycle(options: {
   }
 
   async function ready(event: DockviewReadyEvent) {
+    if (disposed) return;
     api.value = event.api;
     disposables = [
       event.api.onDidLayoutChange(persistence.scheduleLayoutSave),
@@ -92,13 +97,13 @@ export function useWorkspaceDockLifecycle(options: {
     await nextTick();
     await nextAnimationFrame();
     const host = options.host.value;
-    if (api.value !== event.api || !host) return;
+    if (disposed || api.value !== event.api || !host) return;
     event.api.layout(host.clientWidth, host.clientHeight, true);
     initializeScope(activeScopeKey);
   }
 
   function initializeScope(scopeKey: string) {
-    if (!api.value) return;
+    if (disposed || !api.value) return;
     const saved = workspaceLayout.layoutFor(scopeKey);
     if (saved) {
       restoreScope(scopeKey);
@@ -114,7 +119,7 @@ export function useWorkspaceDockLifecycle(options: {
   }
 
   function restoreScope(scopeKey: string) {
-    if (!api.value) return;
+    if (disposed || !api.value) return;
     const saved = workspaceLayout.layoutFor(scopeKey);
     const dockedLayoutState = saved ? dockedLayout(saved) : null;
     persistence.setDockedLayout(dockedLayoutState);
@@ -132,6 +137,7 @@ export function useWorkspaceDockLifecycle(options: {
 
   async function restoreRequestedPanel() {
     await nextTick();
+    if (disposed) return;
     const request = workspaceLayout.panelActivationRequest;
     if (request) activate(request.panelId);
     const activePanel = api.value?.activePanel;
@@ -142,7 +148,7 @@ export function useWorkspaceDockLifecycle(options: {
 
   async function restorePermanentPanels() {
     await nextTick();
-    if (!api.value) return;
+    if (disposed || !api.value) return;
     const hasAgent = Boolean(api.value.getPanel(AGENT_WORKSPACE_PANEL_ID));
     const needsFiles = Boolean(options.fileRequestScopeKey.value);
     const hasFiles = Boolean(api.value.getPanel(FILES_WORKSPACE_PANEL_ID));
@@ -157,20 +163,22 @@ export function useWorkspaceDockLifecycle(options: {
   watch(
     options.panelIds,
     async () => {
-      if (!api.value) return;
+      if (disposed || !api.value) return;
       options.reconcile(api.value);
       const request = workspaceLayout.panelActivationRequest;
       if (request) activate(request.panelId);
       await nextTick();
-      const activePanel = api.value.activePanel;
-      if (!activePanel || !api.value.getPanel(activePanel.id)) activate(AGENT_WORKSPACE_PANEL_ID);
+      const currentApi = api.value;
+      if (disposed || currentApi === null) return;
+      const activePanel = currentApi.activePanel;
+      if (!activePanel || !currentApi.getPanel(activePanel.id)) activate(AGENT_WORKSPACE_PANEL_ID);
     },
     { deep: true },
   );
   watch(
     () => workspaceLayout.panelActivationRequest,
     (request) => {
-      if (!request || !api.value) return;
+      if (disposed || !request || !api.value) return;
       // Dynamic panels are represented by domain stores, while activation is a layout request.
       // Both updates are synchronous, but their Vue watchers are not ordered. Reconcile here before
       // activation so opening a panel never depends on the panel-list watcher winning that race.
@@ -181,12 +189,13 @@ export function useWorkspaceDockLifecycle(options: {
   watch(
     () => fileWorkspace.workspaceOpenRequest,
     (request) => {
-      if (request?.scopeKey === options.fileRequestScopeKey.value)
+      if (!disposed && request?.scopeKey === options.fileRequestScopeKey.value)
         activate(FILES_WORKSPACE_PANEL_ID);
     },
   );
 
   onBeforeUnmount(() => {
+    disposed = true;
     persistence.persistLayout(activeScopeKey);
     for (const popout of api.value?.getPopouts() ?? []) popout.window.close();
     disposables.forEach((disposable) => disposable.dispose());
