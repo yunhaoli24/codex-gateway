@@ -205,11 +205,13 @@
     "dropFilesTo": "将文件拖放到 {path}",
     "selectUploadFiles": "选择文件",
     "fileUploadPhase": {
-      "uploading": "正在上传文件",
+      "uploading": "正在上传到 Gateway",
+      "retrying": "连接中断，等待重试",
       "saving": "正在保存到远端主机",
       "complete": "上传完成"
     },
-    "fileUploadRemotePending": "文件已发送，等待远端保存完成…",
+    "transferCenter": "传输中心",
+    "noTransfers": "暂无传输记录",
     "fileUploadCount": "已上传 {count}/{total} 个文件",
     "uploadFilesOnly": "请选择文件，暂不支持上传文件夹",
     "fileUploadSucceeded": "上传成功",

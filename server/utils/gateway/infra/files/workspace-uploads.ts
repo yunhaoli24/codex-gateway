@@ -1,7 +1,4 @@
-import { randomUUID } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { posix } from "node:path";
-import { pipeline } from "node:stream/promises";
+import { open } from "node:fs/promises";
 import { createError } from "h3";
 import type { SFTPWrapper } from "ssh2";
 import { isMissingSftpPath } from "./remote-file-errors";
@@ -17,31 +14,90 @@ export async function resolveUploadDirectory(sftp: SFTPWrapper, root: string, pa
   return realPath;
 }
 
+export interface UploadCheckpoint {
+  temporary: string;
+  offset: number;
+  created: boolean;
+}
+
 export async function uploadWorkspaceFile(
   sftp: SFTPWrapper,
   localPath: string,
-  directory: string,
-  name: string,
+  destination: string,
+  size: number,
+  checkpoint: UploadCheckpoint,
+  signal: AbortSignal,
 ) {
-  const destination = posix.join(directory, name);
   if (await pathExists(sftp, destination)) throw alreadyExists();
-  const temporary = posix.join(directory, `.codex-gateway-upload-${randomUUID()}.tmp`);
-  try {
-    await pipeline(
-      createReadStream(localPath),
-      sftp.createWriteStream(temporary, { flags: "wx", mode: 0o600 }),
+  const { temporary } = checkpoint;
+  if (checkpoint.created) {
+    const stats = await new Promise<import("ssh2").Stats | null>((resolve, reject) =>
+      sftp.lstat(temporary, (error, value) => {
+        if (!error) resolve(value);
+        else if (isMissingSftpPath(error)) resolve(null);
+        else reject(error);
+      }),
     );
-    // Standard SFTP rename refuses an existing destination. The OpenSSH POSIX extension used
-    // by the text editor deliberately replaces files and must not be used for new uploads.
+    if (!stats) {
+      checkpoint.created = false;
+      checkpoint.offset = 0;
+    } else if (!stats.isFile() || stats.size < checkpoint.offset || stats.size > size)
+      throw new Error("Invalid SFTP partial file");
+  }
+  signal.throwIfAborted();
+  const handle = await new Promise<Buffer>((resolve, reject) =>
+    sftp.open(temporary, checkpoint.created ? "r+" : "wx", 0o600, (error, value) =>
+      error ? reject(error) : resolve(value),
+    ),
+  );
+  checkpoint.created = true;
+  const local = await open(localPath, "r");
+  try {
+    // Pipeline a bounded window over the existing SSH connection. Only advance the
+    // checkpoint after the entire window is acknowledged: stat alone can include holes.
+    const chunk = 32 * 1024;
+    const buffer = Buffer.allocUnsafe(chunk * 16);
+    while (checkpoint.offset < size) {
+      signal.throwIfAborted();
+      const start = checkpoint.offset;
+      const { bytesRead } = await local.read(
+        buffer,
+        0,
+        Math.min(buffer.length, size - start),
+        start,
+      );
+      if (!bytesRead) throw new Error("Unexpected end of staged file");
+      signal.throwIfAborted();
+      const writes: Promise<void>[] = [];
+      for (let i = 0; i < bytesRead; i += chunk) {
+        writes.push(
+          new Promise<void>((resolve, reject) =>
+            sftp.write(handle, buffer, i, Math.min(chunk, bytesRead - i), start + i, (error) =>
+              error ? reject(error) : resolve(),
+            ),
+          ),
+        );
+      }
+      await Promise.all(writes);
+      signal.throwIfAborted();
+      checkpoint.offset += bytesRead;
+    }
+    await new Promise<void>((resolve, reject) =>
+      sftp.close(handle, (error) => (error ? reject(error) : resolve())),
+    );
+  } finally {
+    await local.close();
+  }
+  signal.throwIfAborted();
+  // Standard rename, never the overwriting OpenSSH extension.
+  try {
     await new Promise<void>((resolve, reject) =>
       sftp.rename(temporary, destination, (error) => (error ? reject(error) : resolve())),
     );
   } catch (error) {
-    await new Promise<void>((resolve) => sftp.unlink(temporary, () => resolve()));
     if (await pathExists(sftp, destination)) throw alreadyExists();
     throw error;
   }
-  return destination;
 }
 
 async function pathExists(sftp: SFTPWrapper, path: string) {

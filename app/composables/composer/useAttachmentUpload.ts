@@ -1,7 +1,6 @@
-import { computed, ref, type Ref } from "vue";
+import { computed, ref, watch, type Ref } from "vue";
 import { nanoid } from "nanoid";
-import { gatewayApi } from "@/utils/gateway-api";
-import type { UploadedFileRecord } from "~~/shared/types";
+import { useTransfers, active } from "@/stores/transfers";
 import type { ComposerAttachment } from "./useComposerDraft";
 import { useGatewayBootstrapStore } from "@/stores/gateway-bootstrap";
 import { errorMessageLabels, messageFromError } from "@/stores/gateway/thread-utils/identity";
@@ -16,7 +15,33 @@ export function useAttachmentUpload(
   const { t } = useI18n();
   const uploadInputRef = ref<HTMLInputElement | null>(null);
   const activeUploads = ref(0);
-  const uploadingAttachments = computed(() => activeUploads.value > 0);
+  const transfers = useTransfers();
+  const attachmentTasks = computed(() =>
+    transfers.all.filter(
+      (task) =>
+        task.kind === "attachment" &&
+        task.hostId === selectedHostId.value &&
+        task.scope === selectedScopeKey.value &&
+        transfers.pending.includes(task.id),
+    ),
+  );
+  const uploadingAttachments = computed(
+    () => activeUploads.value > 0 || attachmentTasks.value.some(active),
+  );
+  watch(
+    attachmentTasks,
+    (tasks) => {
+      for (const task of tasks) {
+        if (task.phase !== "complete") continue;
+        transfers.pending = transfers.pending.filter((id) => id !== task.id);
+        for (const { name, path, size, mimeType, isImage } of task.files) {
+          if (!attachedFiles.value.some((item) => item.path === path))
+            attachedFiles.value.push({ id: nanoid(), name, path, size, mimeType, isImage });
+        }
+      }
+    },
+    { immediate: true },
+  );
 
   function openAttachmentPicker() {
     uploadInputRef.value?.click();
@@ -60,22 +85,7 @@ export function useAttachmentUpload(
         });
       }
       if (otherFiles.length === 0 || hostId === null) return;
-      const form = new FormData();
-      for (const file of otherFiles) {
-        form.append("files", file, file.name);
-      }
-      const result = await gatewayApi<{ files: UploadedFileRecord[] }>("/api/uploads", {
-        method: "POST",
-        query: { hostId },
-        body: form,
-      });
-      if (!scopeIsCurrent() || selectedHostId.value !== hostId) return;
-      attachedFiles.value.push(
-        ...result.files.map((file) => ({
-          ...file,
-          id: nanoid(),
-        })),
-      );
+      await transfers.start(hostId, sourceScopeKey, otherFiles);
     } catch (error: unknown) {
       if (!scopeIsCurrent()) return;
       store.setError(
@@ -110,6 +120,7 @@ export function useAttachmentUpload(
   return {
     uploadInputRef,
     uploadingAttachments,
+    attachmentTasks,
     openAttachmentPicker,
     handleAttachmentChange,
     handlePaste,

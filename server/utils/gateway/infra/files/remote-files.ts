@@ -33,18 +33,6 @@ export class RemoteFileService {
     return directoryResult(sftp, resolvedPath, entries);
   }
 
-  async uploadFile(host: HostWithSecret, localPath: string, remotePath: string) {
-    const directory = remotePath.split("/").slice(0, -1).join("/") || ".";
-    const mkdir = await this.ssh.exec(
-      host,
-      remoteLoginShellCommand(`mkdir -p ${shellQuote(directory)}`),
-    );
-    if (mkdir.code !== 0) {
-      throw new Error(mkdir.stderr || `Failed to create remote upload directory: ${directory}`);
-    }
-    return this.ssh.uploadFile(host, localPath, remotePath);
-  }
-
   async deleteFile(host: HostWithSecret, path: string) {
     if (!path.startsWith("/")) {
       throw new RemoteFileInvalidPathError(path);

@@ -1,0 +1,118 @@
+import { setTimeout as delay } from "node:timers/promises";
+import { posix } from "node:path";
+import type { SFTPWrapper } from "ssh2";
+import type { UploadTask } from "~~/shared/upload-task";
+import { hostStore } from "../state/hosts";
+import { sshConnections } from "../infra/host-services";
+import { isTransientSftpTransferError } from "../infra/ssh/ssh-transfer";
+import { withSftpUploadProgress } from "../infra/ssh/ssh-upload-progress";
+import {
+  resolveUploadDirectory,
+  uploadWorkspaceFile,
+  type UploadCheckpoint,
+} from "../infra/files/workspace-uploads";
+import { gatewayLog } from "../logging";
+
+export interface StagedFile {
+  localPath: string;
+  checkpoint: UploadCheckpoint;
+}
+
+export async function transfer(
+  task: UploadTask,
+  index: number,
+  source: StagedFile,
+  key: string,
+  notify: () => void,
+) {
+  const file = task.files[index]!;
+  const previous = task.files.reduce(
+    (sum, item) => sum + (item.status === "success" ? item.size : 0),
+    0,
+  );
+  for (let attempt = 0; ; attempt++) {
+    let channel: SFTPWrapper | undefined;
+    try {
+      const host = hostStore.getWithSecret(task.hostId);
+      if (!host || sshConnections.connectionKeyFor(host) !== key)
+        throw new Error("Upload host changed");
+      task.phase = "saving";
+      task.loaded = previous + source.checkpoint.offset;
+      task.speed = 0;
+      notify();
+      let last = Date.now();
+      // A stalled transfer must not close the shared file tree/daemon channel.
+      await withSftpUploadProgress(
+        host,
+        file.size,
+        () => channel?.end(),
+        async (monitor) => {
+          const client = await sshConnections.connect(host);
+          monitor.signal.throwIfAborted();
+          const sftp = await new Promise<SFTPWrapper>((resolve, reject) =>
+            client.sftp((error, result) => (error ? reject(error) : resolve(result))),
+          );
+          if (monitor.signal.aborted) {
+            sftp.end();
+            return;
+          }
+          channel = sftp;
+          const directory = posix.dirname(file.path);
+          if ((await resolveUploadDirectory(sftp, directory, directory)) !== directory)
+            throw new Error("Upload directory changed");
+          monitor.phase("write");
+          monitor.track(() => source.checkpoint.offset);
+          await uploadWorkspaceFile(
+            sftp,
+            source.localPath,
+            file.path,
+            file.size,
+            source.checkpoint,
+            monitor.signal,
+          );
+        },
+        ({ bytes }) => {
+          const now = Date.now();
+          task.speed = Math.round(
+            ((previous + bytes - task.loaded) * 1000) / Math.max(1, now - last),
+          );
+          task.loaded = previous + bytes;
+          last = now;
+          notify();
+        },
+        1000,
+      );
+      file.status = "success";
+      file.error = null;
+      return;
+    } catch (error) {
+      const duplicate = error instanceof Error && "statusCode" in error && error.statusCode === 409;
+      const retry = attempt < 3 && isTransientSftpTransferError(error);
+      gatewayLog("warn", "gateway-ssh", "file transfer failed", {
+        hostId: task.hostId,
+        taskId: task.id,
+        index,
+        attempt,
+        retry,
+        offset: source.checkpoint.offset,
+        message: error instanceof Error ? error.message : "SFTP failure",
+      });
+      if (!retry) {
+        file.status = "error";
+        file.error = duplicate ? "remoteFileAlreadyExists" : "remoteFileUploadFailed";
+        if (duplicate && source.checkpoint.created)
+          await new Promise<void>((resolve) => {
+            if (channel) channel.unlink(source.checkpoint.temporary, () => resolve());
+            else resolve();
+          });
+        return;
+      }
+      task.phase = "retrying";
+      task.speed = 0;
+      notify();
+    } finally {
+      channel?.end();
+    }
+    await delay(2000 * 2 ** attempt);
+  }
+}

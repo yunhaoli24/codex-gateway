@@ -1,28 +1,22 @@
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join, posix } from "node:path";
+import { posix } from "node:path";
+import { z } from "zod";
+import { acceptUpload } from "../../utils/gateway/uploads/accept";
 import { createError, getValidatedQuery } from "h3";
-import type { WorkspaceUploadResult } from "~~/shared/types";
-import {
-  defineGatewayEventHandler,
-  hostLogContext,
-  logGatewayApiError,
-} from "../../utils/gateway/http/errors";
-import { streamMultipartUploads } from "../../utils/gateway/http/multipart-uploads";
+import { defineGatewayEventHandler } from "../../utils/gateway/http/errors";
 import { requireRecord } from "../../utils/gateway/http/validation/common";
 import { remoteFileSchema } from "../../utils/gateway/http/validation/remote";
 import { sshConnections } from "../../utils/gateway/infra/host-services";
 import { isWithinDirectory } from "../../utils/gateway/infra/files/workspace-paths";
-import {
-  resolveUploadDirectory,
-  uploadWorkspaceFile,
-} from "../../utils/gateway/infra/files/workspace-uploads";
+import { resolveUploadDirectory } from "../../utils/gateway/infra/files/workspace-uploads";
 import { hostStore } from "../../utils/gateway/state/hosts";
 import { projectStore } from "../../utils/gateway/state/projects";
 
-const querySchema = remoteFileSchema.extend({ rootPath: remoteFileSchema.shape.path });
+const querySchema = remoteFileSchema.extend({
+  scope: z.string().max(1024).default(""),
+  rootPath: remoteFileSchema.shape.path,
+});
 
-export default defineGatewayEventHandler(async (event): Promise<WorkspaceUploadResult> => {
+export default defineGatewayEventHandler(async (event) => {
   const query = await getValidatedQuery(event, (value) => querySchema.parse(value));
   const host = requireRecord(hostStore.getWithSecret(query.hostId), "Host not found");
   const project = projectStore
@@ -40,31 +34,5 @@ export default defineGatewayEventHandler(async (event): Promise<WorkspaceUploadR
   }
   const sftp = await sshConnections.sftp(host);
   const directory = await resolveUploadDirectory(sftp, project.remotePath, query.path);
-  const tempDir = await mkdtemp(join(tmpdir(), "codex-gateway-upload-"));
-  try {
-    const parts = await streamMultipartUploads(event, tempDir);
-    const files: WorkspaceUploadResult["files"] = [];
-    for (const part of parts) {
-      try {
-        const path = await uploadWorkspaceFile(sftp, part.localPath, directory, part.originalName);
-        files.push({ name: part.originalName, path });
-      } catch (error) {
-        logGatewayApiError(
-          "remote/uploads",
-          { ...hostLogContext(host), path: query.path, name: part.originalName },
-          error,
-        );
-        files.push({
-          name: part.originalName,
-          error:
-            error instanceof Error && "statusCode" in error && error.statusCode === 409
-              ? "remoteFileAlreadyExists"
-              : "remoteFileUploadFailed",
-        });
-      }
-    }
-    return { files };
-  } finally {
-    await rm(tempDir, { recursive: true, force: true });
-  }
+  return acceptUpload(event, host, query.scope, directory);
 });

@@ -21,6 +21,7 @@ export async function withSftpUploadProgress(
   closeChannel: () => void,
   upload: (monitor: UploadMonitor) => Promise<void>,
   onProgress?: (progress: SftpUploadProgress) => void,
+  reportIntervalMs = PROGRESS_LOG_INTERVAL_MS,
 ) {
   const controller = new AbortController();
   const idle = Promise.withResolvers<never>();
@@ -29,6 +30,7 @@ export async function withSftpUploadProgress(
   let readBytes = () => bytes;
   let lastProgressAt = Date.now();
   let lastLogAt = lastProgressAt;
+  let lastReportAt = lastProgressAt;
   const details = () => ({
     hostId: host.id,
     hostName: host.name,
@@ -48,8 +50,11 @@ export async function withSftpUploadProgress(
     }
     if (Date.now() - lastLogAt >= PROGRESS_LOG_INTERVAL_MS) {
       gatewayLog("info", "gateway-ssh", "SFTP upload progress", details());
-      onProgress?.(details());
       lastLogAt = Date.now();
+    }
+    if (Date.now() - lastReportAt >= reportIntervalMs) {
+      lastReportAt = Date.now();
+      onProgress?.(details());
     }
     if (Date.now() - lastProgressAt >= UPLOAD_IDLE_TIMEOUT_MS) {
       const error = new Error(

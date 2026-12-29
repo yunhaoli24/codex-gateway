@@ -45,7 +45,7 @@ test("uploads a ZIP and persists its official thread attachment association", as
   expect(result.files[1]!.path).not.toBe(file.path);
   expect(file).toMatchObject({ name: "attachment.zip", size: zip.length, isImage: false });
   expect(file.path).toMatch(/\/\.codex\/attachments\/[0-9a-f-]{36}\/attachment\.zip$/);
-  await expect(page.getByText("attachment.zip", { exact: true })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "移除附件" })).toHaveCount(2);
 
   try {
     const remoteFile = await execRemoteSsh(

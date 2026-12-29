@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { Transfer } from "@/stores/transfers";
+import TransferCard from "@/components/files/TransferCard.vue";
 import { ref } from "vue";
 import type {
   ApprovalPolicy,
@@ -34,6 +36,7 @@ const props = defineProps<{
   filteredSlashCommands: SlashMenuItem[];
   selectedSlashCommandIndex: number;
   composerInputEnabled: boolean;
+  attachmentTasks: Transfer[];
   uploadingAttachments: boolean;
   selectedThreadId: string | null;
   selectedHostId: number | null;
@@ -140,6 +143,9 @@ function updateFileReferences(value: ComposerFileReference[], sourceScopeKey: st
           multiple
           @change="emit('attachmentChange', $event)"
         />
+        <div v-if="attachmentTasks.length" class="max-h-32 overflow-y-auto px-2">
+          <TransferCard v-for="task in attachmentTasks" :key="task.id" :state="task" />
+        </div>
         <AttachmentChips :files="attachedFiles" @remove="emit('removeAttachment', $event)" />
         <ComposerEditor
           :key="composerScopeKey()"

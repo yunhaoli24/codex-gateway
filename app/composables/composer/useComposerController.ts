@@ -195,6 +195,7 @@ export function useComposerController() {
     selectedThreadGoalObservedAt,
     turnText,
     uploadInputRef: attachmentUpload.uploadInputRef,
+    attachmentTasks: attachmentUpload.attachmentTasks,
     uploadingAttachments: attachmentUpload.uploadingAttachments,
     handleAttachmentChange: attachmentUpload.handleAttachmentChange,
     handlePaste: attachmentUpload.handlePaste,

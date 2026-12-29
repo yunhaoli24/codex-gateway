@@ -1,3 +1,4 @@
+import { useTransfers } from "@/stores/transfers";
 import { match, P } from "ts-pattern";
 import { useGatewayNavigationStore } from "@/stores/gateway-navigation";
 import type { RealtimeServerMessage } from "~~/shared/types";
@@ -84,6 +85,9 @@ export function createRealtimeServerMessageDispatcher(ctx: RealtimeServerMessage
       .with({ type: "tmux.sessions.snapshot" }, tmuxSessions["tmux.sessions.snapshot"])
       .with({ type: "tmux.sessions.updated" }, tmuxSessions["tmux.sessions.updated"])
       .with({ type: "host.mfa.request" }, hostMfa["host.mfa.request"])
+      .with({ type: "uploads.snapshot" }, ({ tasks }) => useTransfers().restore(tasks))
+      .with({ type: "uploads.changed" }, ({ task }) => useTransfers().update(task))
+      .with({ type: "uploads.removed" }, ({ id }) => useTransfers().remove(id))
       .with({ type: "ready" }, () => handleReady(ctx))
       .with({ type: "config.pinnedThreads.changed" }, () =>
         gatewayDomainEvents.emit("pinned-threads-invalidated"),

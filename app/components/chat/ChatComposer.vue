@@ -60,6 +60,7 @@ const {
   setSelectedModel,
   slashMenuOpen,
   turnText,
+  attachmentTasks,
   uploadingAttachments,
   handleFileReferenceLimit,
 } = useComposerController();
@@ -86,6 +87,7 @@ const {
     :filtered-slash-commands="filteredSlashCommands"
     :selected-slash-command-index="selectedSlashCommandIndex"
     :composer-input-enabled="composerInputEnabled"
+    :attachment-tasks="attachmentTasks"
     :uploading-attachments="uploadingAttachments"
     :selected-thread-id="selectedThreadId"
     :selected-host-id="selectedHostId"
