@@ -387,6 +387,9 @@ export type RealtimeClientMessage =
 export type RealtimeServerMessage =
   | { type: "thread.removed"; hostId: number; threadId: string }
   | { type: "thread.removal.accepted"; requestId: string; hostId: number; threadId: string }
+  | { type: "uploads.snapshot"; tasks: import("../upload-task").UploadTask[] }
+  | { type: "uploads.changed"; task: import("../upload-task").UploadTask }
+  | { type: "uploads.removed"; id: string }
   | { type: "thread.section.changed"; hostId: number; threadId: string; sectionId: string | null }
   | {
       type: "modelProvider.result";

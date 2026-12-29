@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import WorkspaceFileUpload from "@/components/files/WorkspaceFileUpload.vue";
 import { SettingsIcon } from "@lucide/vue";
 import { computed, nextTick, ref } from "vue";
 import { Button } from "@codex-gateway/ui/button";
@@ -154,6 +155,7 @@ async function openHostMonitor(hostId: number) {
     </div>
 
     <SidebarFooter class="shrink-0 border-t border-hairline p-3">
+      <WorkspaceFileUpload global />
       <Button
         data-testid="settings-toggle"
         variant="ghost"

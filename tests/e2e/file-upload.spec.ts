@@ -4,7 +4,7 @@ import { expect, test } from "./fixtures/remote-workspace";
 import { authenticatedFetch, openApp, resetGatewayConfig } from "./helpers/app";
 import { execRemoteSsh } from "./helpers/remote-codex";
 import { shellQuote } from "../../server/utils/gateway/infra/ssh/shell";
-import { z } from "zod";
+import { uploadTaskSchema } from "../../shared/upload-task";
 
 test("uploads files, downloads their folder and deletes it without following symlinks", async ({
   page,
@@ -160,27 +160,28 @@ test("uploads files, downloads their folder and deletes it without following sym
           },
           { hostId: host.id, root: claimedRoot, path, fileName, contents },
         );
-        const files =
-          result.status === 200
-            ? z
-                .object({
-                  files: z.array(
-                    z.object({
-                      name: z.string(),
-                      path: z.string().optional(),
-                      error: z.string().optional(),
-                    }),
-                  ),
-                })
-                .parse(JSON.parse(result.body)).files
-            : [];
-        return { status: result.status, files };
+        if (result.status !== 202) return { status: result.status, files: [] };
+        let task = uploadTaskSchema.parse(JSON.parse(result.body));
+        await expect
+          .poll(
+            async () => {
+              task = await authenticatedFetch(page, { url: `/api/uploads/${task.id}` }, (value) =>
+                uploadTaskSchema.parse(value),
+              );
+              return task.phase;
+            },
+            { timeout: 60000 },
+          )
+          .toMatch(/^(complete|failed)$/);
+        return { status: result.status, files: task.files };
       };
       const maximumBytes =
         Number(process.env.CODEX_GATEWAY_MAX_UPLOAD_FILE_MIB ?? 25) * 1024 * 1024;
       const maximum = await upload(directory, "maximum.bin", maximumBytes);
-      expect(maximum.status).toBe(200);
-      expect(maximum.files).toEqual([{ name: "maximum.bin", path: `${directory}/maximum.bin` }]);
+      expect(maximum.status).toBe(202);
+      expect(maximum.files).toMatchObject([
+        { name: "maximum.bin", path: `${directory}/maximum.bin` },
+      ]);
       expect(
         (
           await execRemoteSsh(
@@ -199,7 +200,7 @@ test("uploads files, downloads their folder and deletes it without following sym
         ).stdout,
       ).toBe("");
       const duplicate = await upload(directory, "picked.txt", "must not replace");
-      expect(duplicate.status).toBe(200);
+      expect(duplicate.status).toBe(202);
       expect(duplicate.files[0]).toMatchObject({
         name: "picked.txt",
         error: "remoteFileAlreadyExists",
@@ -226,8 +227,8 @@ test("uploads files, downloads their folder and deletes it without following sym
         upload(directory, "race.txt", "first"),
         upload(directory, "race.txt", "second"),
       ]);
-      expect(concurrent.map((result) => result.status)).toEqual([200, 200]);
-      expect(concurrent.filter((result) => result.files[0]?.error === undefined)).toHaveLength(1);
+      expect(concurrent.map((result) => result.status)).toEqual([202, 202]);
+      expect(concurrent.filter((result) => result.files[0]?.error === null)).toHaveLength(1);
       expect(
         concurrent.filter((result) => result.files[0]?.error === "remoteFileAlreadyExists"),
       ).toHaveLength(1);
@@ -276,6 +277,11 @@ test("uploads files, downloads their folder and deletes it without following sym
         `test ! -e ${shellQuote(folder)} && test -f ${shellQuote(`${outside}/private.txt`)}`,
       );
     });
+    await page.reload();
+    await page.getByRole("button", { name: "传输中心" }).click();
+    await expect(
+      page.getByTestId("workspace-upload-progress").getByText("dropped.bin", { exact: true }),
+    ).toBeVisible();
   } finally {
     try {
       await authenticatedFetch(

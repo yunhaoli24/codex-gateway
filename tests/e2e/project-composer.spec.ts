@@ -65,6 +65,7 @@ test("a delayed real upload cannot enter another project's draft", async ({
     await expect(editor).toHaveAttribute("data-value", "Second upload draft");
     await page.getByTestId(`project-button-${first.remotePath}`).click();
     await expect(editor).toHaveAttribute("data-value", "First upload draft");
+    await expect(page.getByRole("button", { name: "移除附件" })).toBeVisible();
   } finally {
     releaseUpload();
     if (uploadedPath !== "")
@@ -163,14 +164,27 @@ test("mobile Enter creates a thread with the chosen model and an uploaded first-
   const uploadResponse = await uploaded;
   expect(uploadResponse.ok()).toBe(true);
   const file = z
-    .object({ files: z.array(z.object({ path: z.string(), name: z.string() }).loose()) })
+    .object({
+      files: z.array(
+        z.object({
+          path: z.string(),
+          name: z.string(),
+          size: z.number(),
+          mimeType: z.string().nullable(),
+          isImage: z.boolean(),
+        }),
+      ),
+    })
     .parse(await uploadResponse.json()).files[0]!;
   try {
+    // A transfer card shows the filename before the remote attachment is ready.
+    await expect(page.getByRole("button", { name: "移除附件" })).toBeVisible();
     await expect(page.getByText(file.name, { exact: true })).toBeVisible();
     const marker = `mobile-first-${Date.now()}`;
     const editor = page.getByPlaceholder("输入后续修改要求");
     await editor.fill(`无需读取附件，不要调用工具，只回复 ${marker}`);
     const offset = await realtimeClientMessageCount(page);
+    await expect(page.getByTestId("send-turn-button")).toBeEnabled();
     await editor.press("Enter");
     const started = await waitForRealtimeClientMessage(page, "thread.start", offset);
     expect(started).toMatchObject({ hostId: host.id, cwd: project.remotePath, model });

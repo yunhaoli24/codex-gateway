@@ -205,11 +205,13 @@
     "dropFilesTo": "Drop files into {path}",
     "selectUploadFiles": "Choose files",
     "fileUploadPhase": {
-      "uploading": "Uploading files",
+      "uploading": "Uploading to Gateway",
+      "retrying": "Connection lost, retrying",
       "saving": "Saving to remote host",
       "complete": "Upload complete"
     },
-    "fileUploadRemotePending": "Files sent; waiting for remote storage…",
+    "transferCenter": "Transfers",
+    "noTransfers": "No recent transfers",
     "fileUploadCount": "Uploaded {count}/{total} files",
     "uploadFilesOnly": "Choose files; folder uploads are not supported yet",
     "fileUploadSucceeded": "Uploaded",

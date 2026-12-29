@@ -1,3 +1,4 @@
+import { subscribeUploads, snapshot } from "../../uploads/tasks";
 import { randomUUID } from "node:crypto";
 import type { RealtimeClientMessage } from "~~/shared/types";
 import { userStore } from "../../auth/users";
@@ -54,6 +55,9 @@ export function authenticatePeer(
     notificationUnsubscribe: notificationRealtimeEvents.subscribe(user.id, (notification) => {
       sendRealtimePeerMessage(peer, { type: "notification.published", notification });
     }),
+    uploadsUnsubscribe: subscribeUploads(user.id, (message) =>
+      sendRealtimePeerMessage(peer, message),
+    ),
     pinnedThreadsUnsubscribe: pinnedThreadEvents.subscribe(user.id, (type) => {
       sendRealtimePeerMessage(peer, { type });
     }),
@@ -85,6 +89,7 @@ export function authenticatePeer(
     type: "thread.runtime.snapshot",
     statuses: threadRuntimeStatusHub.snapshot(user.id),
   });
+  sendRealtimePeerMessage(peer, { type: "uploads.snapshot", tasks: snapshot(user.id) });
   subscribeTerminalEvents(peer);
   subscribeBrowserPreviewEvents(peer);
   subscribeHostMfa(peer);

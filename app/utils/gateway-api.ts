@@ -36,14 +36,13 @@ function isUnauthorizedResponse(error: unknown) {
 
 // Fetch does not expose browser upload progress. Use the native XHR upload contract only for
 // multipart transfers; ordinary API calls stay on ofetch. A completed body transfer is not a
-// completed remote SFTP write: callers keep that separate until the HTTP response arrives.
+// completed remote SFTP write: callers keep that separate through WS task updates.
 export function gatewayUpload(
   url: string,
   options: {
     body: FormData;
     signal: AbortSignal;
     onProgress: (loaded: number, total: number | null) => void;
-    onUploaded: () => void;
   },
 ): Promise<unknown> {
   const auth = useAuthStore();
@@ -55,7 +54,6 @@ export function gatewayUpload(
     const abort = () => request.abort();
     request.upload.onprogress = (event) =>
       options.onProgress(event.loaded, event.lengthComputable ? event.total : null);
-    request.upload.onload = options.onUploaded;
     request.onload = () => {
       const response: unknown = request.response;
       if (request.status >= 200 && request.status < 300) {

@@ -1,3 +1,4 @@
+import { useTransfers } from "@/stores/transfers";
 import { toast } from "@codex-gateway/ui/sonner";
 import { useGatewayBootstrapStore } from "@/stores/gateway-bootstrap";
 import { useGatewayBrowserStore } from "@/stores/gateway-browser";
@@ -76,6 +77,7 @@ export function registerGatewayLifecycleSubscribers() {
       });
   });
   gatewayDomainEvents.on("realtime-reconnected", () => {
+    useTransfers().reset();
     useGatewayBrowserStore().resetRuntime();
     gatewayDomainEvents.emit("sidebar-config-invalidated");
     // Settings can change in another Codex client without a subscribed notification. Refresh only

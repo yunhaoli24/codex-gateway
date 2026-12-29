@@ -118,6 +118,8 @@ export function cleanupRealtimePeer(peer: RealtimePeer) {
   state.pinnedThreadsUnsubscribe = undefined;
   state.threadRemovalUnsubscribe?.();
   state.threadRemovalUnsubscribe = undefined;
+  state.uploadsUnsubscribe?.();
+  state.uploadsUnsubscribe = undefined;
   state.threadSectionsUnsubscribe?.();
   state.threadSectionsUnsubscribe = undefined;
   state.threadRuntimeStatusUnsubscribe?.();

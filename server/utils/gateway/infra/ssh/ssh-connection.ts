@@ -11,7 +11,7 @@ import { createProxySocket, expandHome, resolveSshConfig, sshConnectionKey } fro
 import { SSH_CONNECTION_CLOSED_BEFORE_READY, withSshConnectRetries } from "./ssh-connect-retry";
 import { isConnectionLevelSshError } from "./ssh-errors";
 import { SftpChannelPool } from "./ssh-sftp";
-import { uploadFile, uploadFileResumable } from "./ssh-transfer";
+import { uploadFileResumable } from "./ssh-transfer";
 import { currentGatewayUserId } from "../../state/memory";
 import { EventEmitter } from "@posva/event-emitter";
 import { SshBackgroundTaskScheduler } from "./ssh-background-tasks";
@@ -370,10 +370,6 @@ export class SshConnectionPool extends EventEmitter<SshConnectionPoolEvents> {
     const key = this.connectionKeyFor(host);
     this.scopedHostKeys().set(host.id, key);
     return this.sftpChannels.get(host, key, () => this.connect(host));
-  }
-
-  async uploadFile(host: HostWithSecret, localPath: string, remotePath: string) {
-    return await uploadFile(this, host, localPath, remotePath);
   }
 
   closeSftp(host: HostWithSecret) {

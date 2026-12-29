@@ -25,6 +25,7 @@ export interface RealtimePeerState {
   notificationUnsubscribe?: () => void;
   pinnedThreadsUnsubscribe?: () => void;
   threadRemovalUnsubscribe?: () => void;
+  uploadsUnsubscribe?: () => void;
   threadSectionsUnsubscribe?: () => void;
   threadRuntimeStatusUnsubscribe?: () => void;
   browserPreviewUnsubscribe?: () => void;

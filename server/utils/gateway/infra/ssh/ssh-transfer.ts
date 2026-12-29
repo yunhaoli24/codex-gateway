@@ -20,24 +20,6 @@ interface SftpTransferConnection {
   disconnectHost(host: HostWithSecret): void;
 }
 
-export async function uploadFile(
-  connection: SftpTransferConnection,
-  host: HostWithSecret,
-  localPath: string,
-  remotePath: string,
-) {
-  const sftp = await connection.sftp(host);
-  await new Promise<void>((resolve, reject) => {
-    const reader = createReadStream(localPath);
-    const writer = sftp.createWriteStream(remotePath, { mode: 0o600 });
-    reader.on("error", reject);
-    writer.on("error", reject);
-    writer.on("close", resolve);
-    reader.pipe(writer);
-  });
-  return remotePath;
-}
-
 export async function uploadFileResumable(
   connection: SftpTransferConnection,
   host: HostWithSecret,

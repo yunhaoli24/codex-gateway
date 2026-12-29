@@ -205,11 +205,13 @@
     "dropFilesTo": "Dateien in {path} ablegen",
     "selectUploadFiles": "Dateien auswählen",
     "fileUploadPhase": {
-      "uploading": "Dateien werden hochgeladen",
+      "uploading": "Upload zum Gateway",
+      "retrying": "Verbindung unterbrochen, neuer Versuch",
       "saving": "Wird auf dem Remote-Host gespeichert",
       "complete": "Upload abgeschlossen"
     },
-    "fileUploadRemotePending": "Dateien gesendet; wartet auf die Speicherung auf dem Remote-Host…",
+    "transferCenter": "Übertragungen",
+    "noTransfers": "Keine Übertragungen",
     "fileUploadCount": "{count}/{total} Dateien hochgeladen",
     "uploadFilesOnly": "Wähle Dateien aus; das Hochladen von Ordnern wird noch nicht unterstützt",
     "fileUploadSucceeded": "Hochgeladen",
