@@ -204,7 +204,9 @@
     "uploadFilesTo": "Upload files to {path}",
     "dropFilesTo": "Drop files into {path}",
     "selectUploadFiles": "Choose files",
+    "uploadFileCountLimit": "Upload up to {limit} files at a time",
     "fileUploadPhase": {
+      "queued": "Waiting for host transfer slot",
       "uploading": "Uploading to Gateway",
       "retrying": "Connection lost, retrying",
       "saving": "Saving to remote host",

@@ -1,3 +1,5 @@
+import { takeBatch } from "./chunks";
+import { uploadLane } from "./scheduler";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -14,11 +16,13 @@ export async function acceptUpload(
   event: H3Event,
   host: HostWithSecret,
   scope: string,
+  batch?: string,
   directory?: string,
 ) {
-  const tempDir = await mkdtemp(join(tmpdir(), "codex-gateway-upload-"));
+  const staged = batch !== undefined ? await takeBatch(batch) : undefined;
+  const tempDir = staged?.tempDir ?? (await mkdtemp(join(tmpdir(), "codex-gateway-upload-")));
   try {
-    const parts = await streamMultipartUploads(event, tempDir);
+    const parts = staged?.parts ?? (await streamMultipartUploads(event, tempDir));
     if (!parts.length) throw createError({ statusCode: 400, statusMessage: "Missing files" });
     const task: UploadTask = {
       id: randomUUID(),
@@ -51,6 +55,7 @@ export async function acceptUpload(
       parts.map((file) => file.localPath),
       tempDir,
       sshConnections.connectionKeyFor(host),
+      uploadLane(host),
     );
     setResponseStatus(event, 202);
     return task;

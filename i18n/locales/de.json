@@ -204,7 +204,9 @@
     "uploadFilesTo": "Dateien nach {path} hochladen",
     "dropFilesTo": "Dateien in {path} ablegen",
     "selectUploadFiles": "Dateien auswählen",
+    "uploadFileCountLimit": "Maximal {limit} Dateien pro Upload",
     "fileUploadPhase": {
+      "queued": "Warten auf freien Übertragungskanal",
       "uploading": "Upload zum Gateway",
       "retrying": "Verbindung unterbrochen, neuer Versuch",
       "saving": "Wird auf dem Remote-Host gespeichert",

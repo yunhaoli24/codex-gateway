@@ -6,9 +6,9 @@ import { pipeline } from "node:stream/promises";
 import { createError, type H3Event } from "h3";
 import ensureError from "ensure-error";
 
-const MAX_UPLOAD_FILES = 8;
-const maxUploadFileMiB = Number(process.env.CODEX_GATEWAY_MAX_UPLOAD_FILE_MIB ?? 25);
-const maxUploadFileBytes = maxUploadFileMiB * 1024 * 1024;
+import { MAX_UPLOAD_FILES, UPLOAD_CHUNK_BYTES } from "~~/shared/upload-task";
+const maxUploadFileMiB = Number(process.env.CODEX_GATEWAY_MAX_UPLOAD_FILE_MIB ?? 256);
+export const maxUploadFileBytes = maxUploadFileMiB * 1024 * 1024;
 if (
   !Number.isInteger(maxUploadFileMiB) ||
   maxUploadFileMiB < 1 ||
@@ -24,7 +24,11 @@ export interface ParsedUploadFile {
   size: number;
 }
 
-export function streamMultipartUploads(event: H3Event, tempDir: string) {
+export function streamMultipartUploads(
+  event: H3Event,
+  tempDir: string,
+  chunk?: { previous?: ParsedUploadFile },
+) {
   const contentType = event.node.req.headers["content-type"];
   if (typeof contentType !== "string" || contentType === "") {
     throw createError({ statusCode: 415, statusMessage: "Expected multipart content type" });
@@ -33,8 +37,8 @@ export function streamMultipartUploads(event: H3Event, tempDir: string) {
     const parser = new Busboy({
       headers: { ...event.node.req.headers, "content-type": contentType },
       limits: {
-        files: MAX_UPLOAD_FILES,
-        fileSize: maxUploadFileBytes,
+        files: chunk ? 1 : MAX_UPLOAD_FILES,
+        fileSize: chunk ? Math.min(UPLOAD_CHUNK_BYTES, maxUploadFileBytes) : maxUploadFileBytes,
         fields: 0,
         parts: MAX_UPLOAD_FILES,
       },
@@ -77,7 +81,7 @@ export function streamMultipartUploads(event: H3Event, tempDir: string) {
         return;
       }
       const safeName = `${randomUUID()}${extname(originalName)}`;
-      const localPath = join(tempDir, safeName);
+      const localPath = chunk?.previous?.localPath ?? join(tempDir, safeName);
       const file: ParsedUploadFile = {
         originalName,
         mimeType: mimeType === "" ? null : mimeType,
@@ -91,7 +95,7 @@ export function streamMultipartUploads(event: H3Event, tempDir: string) {
         limitError = uploadLimitError(`Upload file exceeds ${maxUploadFileMiB} MiB`);
       });
       writes.push(
-        writeUpload(stream, localPath).catch((error) => {
+        writeUpload(stream, localPath, chunk?.previous !== undefined).catch((error) => {
           writeError ??= ensureError(error);
         }),
       );
@@ -112,8 +116,8 @@ export function streamMultipartUploads(event: H3Event, tempDir: string) {
   });
 }
 
-async function writeUpload(stream: BusboyFileStream, localPath: string) {
-  await pipeline(stream, createWriteStream(localPath, { mode: 0o600 }));
+async function writeUpload(stream: BusboyFileStream, localPath: string, append: boolean) {
+  await pipeline(stream, createWriteStream(localPath, { mode: 0o600, flags: append ? "a" : "wx" }));
 }
 
 function uploadLimitError(message: string) {

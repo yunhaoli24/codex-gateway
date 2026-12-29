@@ -1,8 +1,9 @@
 import { defineStore } from "pinia";
 import { useSessionStorage } from "@vueuse/core";
 import { nanoid } from "nanoid";
-import { uploadTaskSchema, type UploadTask } from "~~/shared/upload-task";
-import { gatewayApi, gatewayUpload } from "@/utils/gateway-api";
+import { uploadTaskSchema, type UploadTask, type UploadProgress } from "~~/shared/upload-task";
+import { uploadFiles } from "./upload";
+import { gatewayApi } from "@/utils/gateway-api";
 import { captureSessionEpoch } from "@/utils/session-epoch";
 import { useGatewayFileWorkspaceStore } from "@/stores/file-workspace";
 import { useAuthStore } from "@/stores/auth";
@@ -34,6 +35,12 @@ export const useTransfers = defineStore("transfers", () => {
     controllers.clear();
     tasks.value = {};
     pending.value = [];
+  }
+  function progress({ id, loaded, speed }: UploadProgress) {
+    const task = tasks.value[id];
+    if (!task || task.phase !== "saving") return;
+    if (loaded !== undefined) task.loaded = loaded;
+    if (speed !== undefined) task.speed = speed;
   }
   function update(task: UploadTask) {
     const prior = tasks.value[task.id];
@@ -101,19 +108,19 @@ export const useTransfers = defineStore("transfers", () => {
     };
     if (!folder) pending.value.push(id);
     const local = tasks.value[id];
-    const form = new FormData();
-    for (const file of files) form.append("files", file, file.name);
     const query = new URLSearchParams({ hostId: String(hostId), scope, ...folder });
     try {
       const result = uploadTaskSchema.parse(
-        await gatewayUpload((folder ? "/api/remote/uploads?" : "/api/uploads?") + query, {
-          body: form,
-          signal: controller.signal,
-          onProgress(loaded, total) {
-            local.loaded = loaded;
-            local.total = total ?? local.total;
+        await uploadFiles(
+          id,
+          folder ? "/api/remote/uploads?" : "/api/uploads?",
+          query,
+          files,
+          controller.signal,
+          (bytes) => {
+            local.loaded = bytes;
           },
-        }),
+        ),
       );
       if (!current()) return;
       // WS may already have delivered completion before the HTTP acknowledgement.
@@ -130,5 +137,5 @@ export const useTransfers = defineStore("transfers", () => {
       controllers.delete(id);
     }
   }
-  return { all, update, restore, remove, reset, start, retry, pending };
+  return { all, progress, update, restore, remove, reset, start, retry, pending };
 });
