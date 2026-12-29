@@ -1,4 +1,4 @@
-import { writeWindow } from "../ssh/sftp-window";
+import { transferWindow } from "../ssh/sftp-window";
 import { open } from "node:fs/promises";
 import { createError } from "h3";
 import type { SFTPWrapper } from "ssh2";
@@ -54,7 +54,7 @@ export async function uploadWorkspaceFile(
   checkpoint.created = true;
   const local = await open(localPath, "r");
   try {
-    await writeWindow(local, sftp, handle, size, checkpoint, signal);
+    await transferWindow("write", local, sftp, handle, size, checkpoint, signal);
     await new Promise<void>((resolve, reject) =>
       sftp.close(handle, (error) => (error ? reject(error) : resolve())),
     );

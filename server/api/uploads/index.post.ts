@@ -1,4 +1,4 @@
-import { acceptUpload } from "../../utils/gateway/uploads/accept";
+import { acceptUpload } from "../../utils/gateway/transfers/accept";
 import { getValidatedQuery } from "h3";
 import { defineGatewayEventHandler } from "../../utils/gateway/http/errors";
 import { requireRecord } from "../../utils/gateway/http/validation/common";

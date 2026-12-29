@@ -4,7 +4,7 @@ import { expect, test } from "./fixtures/remote-workspace";
 import { authenticatedFetch, openApp, resetGatewayConfig } from "./helpers/app";
 import { execRemoteSsh } from "./helpers/remote-codex";
 import { shellQuote } from "../../server/utils/gateway/infra/ssh/shell";
-import { uploadTaskSchema } from "../../shared/upload-task";
+import { transferTaskSchema } from "../../shared/transfer-task";
 
 test("uploads files, downloads their folder and deletes it without following symlinks", async ({
   page,
@@ -129,9 +129,16 @@ test("uploads files, downloads their folder and deletes it without following sym
         "hello\n",
       );
 
+      await page.getByRole("button", { name: "传输中心" }).click();
+      const again = page.waitForEvent("download");
+      await page.getByRole("button", { name: "保存到本地" }).first().click();
+      expect(await readFile(await (await again).path())).toEqual(
+        await readFile(await download.path()),
+      );
+      await page.keyboard.press("Escape");
       for (const path of [outside, `${folder}/escape`]) {
         const query = new URLSearchParams({ hostId: String(host.id), rootPath: root, path });
-        const response = await page.request.get(`/api/remote/folder-zip?${query}`, {
+        const response = await page.request.post(`/api/transfers/download?${query}`, {
           headers: {
             authorization: `Bearer ${await page.evaluate(() =>
               localStorage.getItem("codex-gateway-auth-token"),
@@ -173,12 +180,12 @@ test("uploads files, downloads their folder and deletes it without following sym
           { hostId: host.id, root: claimedRoot, path, fileName, contents },
         );
         if (result.status !== 202) return { status: result.status, files: [] };
-        let task = uploadTaskSchema.parse(JSON.parse(result.body));
+        let task = transferTaskSchema.parse(JSON.parse(result.body));
         await expect
           .poll(
             async () => {
-              task = await authenticatedFetch(page, { url: `/api/uploads/${task.id}` }, (value) =>
-                uploadTaskSchema.parse(value),
+              task = await authenticatedFetch(page, { url: `/api/transfers/${task.id}` }, (value) =>
+                transferTaskSchema.parse(value),
               );
               return task.phase;
             },

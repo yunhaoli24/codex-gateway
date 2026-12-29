@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createError, type H3Event } from "h3";
 import { z } from "zod";
-import { MAX_UPLOAD_FILES, UPLOAD_CHUNK_BYTES } from "~~/shared/upload-task";
+import { MAX_UPLOAD_FILES, UPLOAD_CHUNK_BYTES } from "~~/shared/transfer-task";
 import { currentGatewayUserId } from "../state/memory";
 import {
   maxUploadFileBytes,

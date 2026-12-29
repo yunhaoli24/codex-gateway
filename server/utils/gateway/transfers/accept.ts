@@ -1,12 +1,12 @@
 import { takeBatch } from "./chunks";
-import { uploadLane } from "./scheduler";
+import { transferLane } from "./scheduler";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import type { H3Event } from "h3";
 import { createError, setResponseStatus } from "h3";
-import type { UploadTask } from "~~/shared/upload-task";
+import type { TransferTask } from "~~/shared/transfer-task";
 import { streamMultipartUploads } from "../http/multipart-uploads";
 import { remoteFiles, sshConnections } from "../infra/host-services";
 import type { HostWithSecret } from "../infra/ssh/ssh-types";
@@ -24,7 +24,7 @@ export async function acceptUpload(
   try {
     const parts = staged?.parts ?? (await streamMultipartUploads(event, tempDir));
     if (!parts.length) throw createError({ statusCode: 400, statusMessage: "Missing files" });
-    const task: UploadTask = {
+    const task: TransferTask = {
       id: randomUUID(),
       scope,
       hostId: host.id,
@@ -55,7 +55,7 @@ export async function acceptUpload(
       parts.map((file) => file.localPath),
       tempDir,
       sshConnections.connectionKeyFor(host),
-      uploadLane(host),
+      transferLane(host),
     );
     setResponseStatus(event, 202);
     return task;

@@ -1,7 +1,8 @@
+import { download, DownloadLimit } from "./download";
 import { setTimeout as delay } from "node:timers/promises";
 import { posix } from "node:path";
 import type { SFTPWrapper } from "ssh2";
-import type { UploadTask } from "~~/shared/upload-task";
+import { isDownload, type TransferTask } from "~~/shared/transfer-task";
 import { hostStore } from "../state/hosts";
 import { sshConnections } from "../infra/host-services";
 import { isTransientSftpTransferError } from "../infra/ssh/ssh-transfer";
@@ -16,11 +17,14 @@ import { gatewayLog } from "../logging";
 export interface StagedFile {
   localPath: string;
   retries: number;
+  archive?: { project: string; root: string };
+  resumeOffset?: number;
+  mtime?: number;
   checkpoint: UploadCheckpoint;
 }
 
 export async function transfer(
-  task: UploadTask,
+  task: TransferTask,
   index: number,
   source: StagedFile,
   key: string,
@@ -40,7 +44,7 @@ export async function transfer(
     try {
       const host = hostStore.getWithSecret(task.hostId);
       if (!host || sshConnections.connectionKeyFor(host) !== key)
-        throw new Error("Upload host changed");
+        throw new Error("Transfer host changed");
       resumeOffset = source.checkpoint.offset;
       task.phase = "saving";
       task.loaded = previous + source.checkpoint.offset;
@@ -63,6 +67,10 @@ export async function transfer(
             return;
           }
           channel = sftp;
+          if (isDownload(task)) {
+            await download(sftp, task, source, monitor, notify);
+            return;
+          }
           const directory = posix.dirname(file.path);
           if ((await resolveUploadDirectory(sftp, directory, directory)) !== directory)
             throw new Error("Upload directory changed");
@@ -89,7 +97,9 @@ export async function transfer(
           last = now;
         },
         1000,
+        isDownload(task) ? "download" : "upload",
       );
+      if (isDownload(task)) resumeOffset = source.resumeOffset ?? 0;
       const durationMs = Math.max(1, Date.now() - started);
       gatewayLog("info", "gateway-ssh", "file transfer completed", {
         taskId: task.id,
@@ -99,7 +109,9 @@ export async function transfer(
         index,
         bytes: file.size,
         durationMs,
-        averageBytesPerSecond: Math.round(((file.size - initialOffset) * 1000) / durationMs),
+        averageBytesPerSecond: Math.round(
+          ((file.size - Math.min(initialOffset, resumeOffset)) * 1000) / durationMs,
+        ),
         retries: source.retries,
         resumeOffset,
       });
@@ -120,7 +132,16 @@ export async function transfer(
       });
       if (!retry) {
         file.status = "error";
-        file.error = duplicate ? "remoteFileAlreadyExists" : "remoteFileUploadFailed";
+        file.error =
+          error instanceof DownloadLimit
+            ? error.code
+            : isDownload(task)
+              ? task.kind === "archive"
+                ? "downloadFolderZipFailed"
+                : "downloadFileFailed"
+              : duplicate
+                ? "remoteFileAlreadyExists"
+                : "remoteFileUploadFailed";
         if (duplicate && source.checkpoint.created)
           await new Promise<void>((resolve) => {
             if (channel) channel.unlink(source.checkpoint.temporary, () => resolve());

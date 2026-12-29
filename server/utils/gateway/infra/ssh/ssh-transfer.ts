@@ -124,7 +124,7 @@ function isMissingSftpFile(error: unknown) {
 export function isTransientSftpTransferError(error: unknown) {
   if (isConnectionLevelSshError(error)) return true;
   const message = error instanceof Error ? error.message : String(error);
-  return /SSH channel closed|socket hang up|ECONNRESET|EPIPE|ETIMEDOUT|SFTP upload timed out|Incomplete SFTP upload/i.test(
+  return /SSH channel closed|socket hang up|ECONNRESET|EPIPE|ETIMEDOUT|SFTP (?:upload|download) timed out|Incomplete SFTP upload/i.test(
     message,
   );
 }

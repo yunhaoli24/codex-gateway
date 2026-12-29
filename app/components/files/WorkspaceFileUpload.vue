@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Loader2Icon, UploadIcon, XIcon, ArrowUpFromLineIcon } from "@lucide/vue";
+import { Loader2Icon, UploadIcon, XIcon, ArrowUpDownIcon } from "@lucide/vue";
 import { Button } from "@codex-gateway/ui/button";
 import { Popover, PopoverAnchor, PopoverContent } from "@codex-gateway/ui/popover";
 import { useTransfers, active, type Transfer } from "@/stores/transfers";
@@ -25,7 +25,7 @@ function activate() {
   <Popover v-model:open="open">
     <PopoverAnchor as-child>
       <Button v-if="global" variant="ghost" class="w-full justify-start gap-3" @click="activate"
-        ><ArrowUpFromLineIcon class="size-4" />{{ t("app.transferCenter")
+        ><ArrowUpDownIcon class="size-4" />{{ t("app.transferCenter")
         }}<span v-if="count" class="ml-auto text-primary">{{ count }}</span></Button
       >
       <Button

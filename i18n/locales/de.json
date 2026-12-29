@@ -205,7 +205,13 @@
     "dropFilesTo": "Dateien in {path} ablegen",
     "selectUploadFiles": "Dateien auswählen",
     "uploadFileCountLimit": "Maximal {limit} Dateien pro Upload",
-    "fileUploadPhase": {
+    "downloading": "Download vom Host",
+    "archiving": "ZIP wird erstellt",
+    "downloadReady": "Bereit",
+    "saveLocally": "Lokal speichern",
+    "downloadTooLarge": "Download über 1 GiB",
+    "downloadCacheFull": "Downloadspeicher voll. Später erneut versuchen.",
+    "transferPhase": {
       "queued": "Warten auf freien Übertragungskanal",
       "uploading": "Upload zum Gateway",
       "retrying": "Verbindung unterbrochen, neuer Versuch",
