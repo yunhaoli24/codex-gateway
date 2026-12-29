@@ -7,7 +7,7 @@ export const uploadTaskSchema = z.object({
   scope: z.string(),
   kind: z.enum(["workspace", "attachment"]),
   destination: z.string(),
-  phase: z.enum(["saving", "retrying", "complete", "failed"]),
+  phase: z.enum(["queued", "saving", "retrying", "complete", "failed"]),
   loaded: z.number(),
   total: z.number(),
   speed: z.number(),
@@ -25,3 +25,14 @@ export const uploadTaskSchema = z.object({
   ),
 });
 export type UploadTask = z.infer<typeof uploadTaskSchema>;
+export const UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024;
+export const MAX_UPLOAD_FILES = 8;
+export const uploadProgressSchema = z
+  .object({
+    type: z.literal("uploads.progress"),
+    id: z.uuid(),
+    loaded: z.number().optional(),
+    speed: z.number().optional(),
+  })
+  .strict();
+export type UploadProgress = z.infer<typeof uploadProgressSchema>;

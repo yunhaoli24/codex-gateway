@@ -1,3 +1,4 @@
+import { writeWindow } from "../ssh/sftp-window";
 import { open } from "node:fs/promises";
 import { createError } from "h3";
 import type { SFTPWrapper } from "ssh2";
@@ -53,35 +54,7 @@ export async function uploadWorkspaceFile(
   checkpoint.created = true;
   const local = await open(localPath, "r");
   try {
-    // Pipeline a bounded window over the existing SSH connection. Only advance the
-    // checkpoint after the entire window is acknowledged: stat alone can include holes.
-    const chunk = 32 * 1024;
-    const buffer = Buffer.allocUnsafe(chunk * 16);
-    while (checkpoint.offset < size) {
-      signal.throwIfAborted();
-      const start = checkpoint.offset;
-      const { bytesRead } = await local.read(
-        buffer,
-        0,
-        Math.min(buffer.length, size - start),
-        start,
-      );
-      if (!bytesRead) throw new Error("Unexpected end of staged file");
-      signal.throwIfAborted();
-      const writes: Promise<void>[] = [];
-      for (let i = 0; i < bytesRead; i += chunk) {
-        writes.push(
-          new Promise<void>((resolve, reject) =>
-            sftp.write(handle, buffer, i, Math.min(chunk, bytesRead - i), start + i, (error) =>
-              error ? reject(error) : resolve(),
-            ),
-          ),
-        );
-      }
-      await Promise.all(writes);
-      signal.throwIfAborted();
-      checkpoint.offset += bytesRead;
-    }
+    await writeWindow(local, sftp, handle, size, checkpoint, signal);
     await new Promise<void>((resolve, reject) =>
       sftp.close(handle, (error) => (error ? reject(error) : resolve())),
     );

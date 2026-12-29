@@ -15,6 +15,7 @@ import { gatewayLog } from "../logging";
 
 export interface StagedFile {
   localPath: string;
+  retries: number;
   checkpoint: UploadCheckpoint;
 }
 
@@ -24,18 +25,23 @@ export async function transfer(
   source: StagedFile,
   key: string,
   notify: () => void,
+  progress: (loaded: number, speed: number) => void,
 ) {
   const file = task.files[index]!;
   const previous = task.files.reduce(
     (sum, item) => sum + (item.status === "success" ? item.size : 0),
     0,
   );
+  const started = Date.now();
+  const initialOffset = source.checkpoint.offset;
+  let resumeOffset = initialOffset;
   for (let attempt = 0; ; attempt++) {
     let channel: SFTPWrapper | undefined;
     try {
       const host = hostStore.getWithSecret(task.hostId);
       if (!host || sshConnections.connectionKeyFor(host) !== key)
         throw new Error("Upload host changed");
+      resumeOffset = source.checkpoint.offset;
       task.phase = "saving";
       task.loaded = previous + source.checkpoint.offset;
       task.speed = 0;
@@ -73,15 +79,30 @@ export async function transfer(
         },
         ({ bytes }) => {
           const now = Date.now();
-          task.speed = Math.round(
-            ((previous + bytes - task.loaded) * 1000) / Math.max(1, now - last),
+          progress(
+            previous + bytes,
+            Math.max(
+              0,
+              Math.round(((previous + bytes - task.loaded) * 1000) / Math.max(1, now - last)),
+            ),
           );
-          task.loaded = previous + bytes;
           last = now;
-          notify();
         },
         1000,
       );
+      const durationMs = Math.max(1, Date.now() - started);
+      gatewayLog("info", "gateway-ssh", "file transfer completed", {
+        taskId: task.id,
+        hostId: task.hostId,
+        hostName: task.hostName,
+        kind: task.kind,
+        index,
+        bytes: file.size,
+        durationMs,
+        averageBytesPerSecond: Math.round(((file.size - initialOffset) * 1000) / durationMs),
+        retries: source.retries,
+        resumeOffset,
+      });
       file.status = "success";
       file.error = null;
       return;
@@ -95,7 +116,7 @@ export async function transfer(
         attempt,
         retry,
         offset: source.checkpoint.offset,
-        message: error instanceof Error ? error.message : "SFTP failure",
+        reason: error instanceof Error ? error.message : "SFTP failure",
       });
       if (!retry) {
         file.status = "error";
@@ -113,6 +134,7 @@ export async function transfer(
     } finally {
       channel?.end();
     }
+    source.retries++;
     await delay(2000 * 2 ** attempt);
   }
 }

@@ -77,7 +77,11 @@ test("uploads files, downloads their folder and deletes it without following sym
             type: "application/octet-stream",
           }),
         );
-        data.items.add(new File(["second file"], "second.txt", { type: "text/plain" }));
+        data.items.add(
+          new File([new Uint8Array(8 * 1024 * 1024), "second file"], "second.txt", {
+            type: "text/plain",
+          }),
+        );
         return data;
       });
       await folderRow.dispatchEvent("dragover", { dataTransfer: transfer });
@@ -95,6 +99,14 @@ test("uploads files, downloads their folder and deletes it without following sym
           )
         ).stdout.trim(),
       ).toMatch(/0\s+1\s+2\s+255/);
+      expect(
+        (
+          await execRemoteSsh(
+            remoteWorkspace.remote,
+            `tail -c 11 ${shellQuote(`${directory}/second.txt`)}`,
+          )
+        ).stdout,
+      ).toBe("second file");
       await transfer.dispose();
     });
     await test.step("download a ZIP with the uploaded files and hidden entries", async () => {

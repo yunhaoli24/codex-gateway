@@ -204,7 +204,9 @@
     "uploadFilesTo": "上传文件到 {path}",
     "dropFilesTo": "将文件拖放到 {path}",
     "selectUploadFiles": "选择文件",
+    "uploadFileCountLimit": "每批最多上传 {limit} 个文件",
     "fileUploadPhase": {
+      "queued": "等待主机传输通道",
       "uploading": "正在上传到 Gateway",
       "retrying": "连接中断，等待重试",
       "saving": "正在保存到远端主机",

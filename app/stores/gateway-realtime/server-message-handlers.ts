@@ -86,6 +86,7 @@ export function createRealtimeServerMessageDispatcher(ctx: RealtimeServerMessage
       .with({ type: "tmux.sessions.updated" }, tmuxSessions["tmux.sessions.updated"])
       .with({ type: "host.mfa.request" }, hostMfa["host.mfa.request"])
       .with({ type: "uploads.snapshot" }, ({ tasks }) => useTransfers().restore(tasks))
+      .with({ type: "uploads.progress" }, (message) => useTransfers().progress(message))
       .with({ type: "uploads.changed" }, ({ task }) => useTransfers().update(task))
       .with({ type: "uploads.removed" }, ({ id }) => useTransfers().remove(id))
       .with({ type: "ready" }, () => handleReady(ctx))

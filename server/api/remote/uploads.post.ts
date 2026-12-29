@@ -1,3 +1,4 @@
+import { batchIdSchema } from "../../utils/gateway/http/validation/uploads";
 import { posix } from "node:path";
 import { z } from "zod";
 import { acceptUpload } from "../../utils/gateway/uploads/accept";
@@ -12,6 +13,7 @@ import { hostStore } from "../../utils/gateway/state/hosts";
 import { projectStore } from "../../utils/gateway/state/projects";
 
 const querySchema = remoteFileSchema.extend({
+  batch: batchIdSchema.optional(),
   scope: z.string().max(1024).default(""),
   rootPath: remoteFileSchema.shape.path,
 });
@@ -34,5 +36,5 @@ export default defineGatewayEventHandler(async (event) => {
   }
   const sftp = await sshConnections.sftp(host);
   const directory = await resolveUploadDirectory(sftp, project.remotePath, query.path);
-  return acceptUpload(event, host, query.scope, directory);
+  return acceptUpload(event, host, query.scope, query.batch, directory);
 });

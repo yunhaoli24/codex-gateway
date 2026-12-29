@@ -1,3 +1,4 @@
+import { withUploadLane } from "./scheduler";
 import { EventEmitter } from "@posva/event-emitter";
 import { rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -10,7 +11,10 @@ import { sshConnections } from "../infra/host-services";
 import { hostStore } from "../state/hosts";
 import { transfer, type StagedFile } from "./transfer";
 
-type Update = Extract<RealtimeServerMessage, { type: "uploads.changed" | "uploads.removed" }>;
+type Update = Extract<
+  RealtimeServerMessage,
+  { type: "uploads.changed" | "uploads.removed" | "uploads.progress" }
+>;
 const events = new EventEmitter<{ update: { userId: number; message: Update } }>();
 interface Job {
   userId: number;
@@ -18,6 +22,7 @@ interface Job {
   sources: StagedFile[];
   tempDir: string;
   key: string;
+  lane: string;
   expiry?: NodeJS.Timeout;
 }
 const jobs = new Map<string, Job>();
@@ -37,20 +42,23 @@ export function ownedJob(id: string) {
     throw createError({ statusCode: 404, statusMessage: "Transfer not found" });
   return job;
 }
-export function submit(task: UploadTask, paths: string[], tempDir: string, key: string) {
+function checkCapacity(userId: number) {
+  if (snapshot(userId).filter((t) => t.phase !== "failed" && t.phase !== "complete").length >= 8)
+    throw createError({ statusCode: 429, statusMessage: "Too many pending transfers" });
+}
+export function submit(
+  task: UploadTask,
+  paths: string[],
+  tempDir: string,
+  key: string,
+  lane: string,
+) {
   const userId = currentGatewayUserId();
   if (userId === null) throw createError({ statusCode: 401 });
-  if (
-    snapshot(userId).filter(
-      (t) =>
-        t.phase === "saving" ||
-        t.phase === "retrying" ||
-        t.files.some((f) => f.error === "remoteFileUploadFailed"),
-    ).length >= 8
-  )
-    throw createError({ statusCode: 429, statusMessage: "Too many pending transfers" });
+  checkCapacity(userId);
   const sources = paths.map((localPath, i) => ({
     localPath,
+    retries: 0,
     checkpoint: {
       offset: 0,
       created: false,
@@ -60,7 +68,7 @@ export function submit(task: UploadTask, paths: string[], tempDir: string, key: 
       ),
     },
   }));
-  const job = { task, sources, userId, tempDir, key };
+  const job = { task, sources, userId, tempDir, key, lane };
   jobs.set(task.id, job);
   start(job);
 }
@@ -71,9 +79,11 @@ export function retryUpload(id: string) {
     !job.task.files.some((f) => f.error === "remoteFileUploadFailed")
   )
     throw createError({ statusCode: 409 });
+  checkCapacity(job.userId);
   clearTimeout(job.expiry);
-  for (const file of job.task.files)
+  for (const [index, file] of job.task.files.entries())
     if (file.error === "remoteFileUploadFailed") {
+      job.sources[index]!.retries++;
       file.status = "pending";
       file.error = null;
     }
@@ -82,30 +92,54 @@ export function retryUpload(id: string) {
 }
 function start(job: Job) {
   const { task, userId } = job;
-  task.phase = "saving";
+  task.phase = "queued";
   const notify = () =>
     events.emit("update", { userId, message: { type: "uploads.changed", task } });
-  void run(job, notify).catch((error) => console.error("[uploads]", error));
+  notify();
+  void withUploadLane(job.lane, () => run(job, notify)).catch((error) =>
+    console.error("[uploads]", error),
+  );
 }
 async function run(job: Job, notify: () => void) {
   const { task, userId, sources, tempDir, key } = job;
+  const progress = (loaded: number, speed: number) => {
+    if (task.loaded === loaded && task.speed === speed) return;
+    const message: Update = { type: "uploads.progress", id: task.id };
+    if (task.loaded !== loaded) message.loaded = loaded;
+    if (task.speed !== speed) message.speed = speed;
+    task.loaded = loaded;
+    task.speed = speed;
+    events.emit("update", { userId, message });
+  };
   try {
     for (const [index, file] of task.files.entries()) {
-      if (file.status === "pending") await transfer(task, index, sources[index]!, key, notify);
+      if (file.status === "pending")
+        await transfer(task, index, sources[index]!, key, notify, progress);
     }
   } finally {
     task.speed = 0;
     task.phase = task.files.some((file) => file.status !== "success") ? "failed" : "complete";
     const keep = task.files.some((file) => file.error === "remoteFileUploadFailed");
-    job.expiry = setTimeout(() => {
-      jobs.delete(task.id);
-      events.emit("update", { userId, message: { type: "uploads.removed", id: task.id } });
-      if (keep) void discard(job).catch((error) => console.error("[uploads]", error));
-    }, 15 * 60_000);
+    job.expiry = setTimeout(() => expire(job), 15 * 60_000);
     job.expiry.unref();
+    // Bound failed staging independently; retryable failures never occupy active slots.
+    const failures = [...jobs.values()].filter(
+      (j) => j.userId === userId && j.task.phase === "failed" && j.task.id !== task.id,
+    );
+    if (task.phase === "failed" && failures.length >= 8) expire(failures[0]!);
     notify();
     if (!keep) await rm(tempDir, { recursive: true, force: true });
   }
+}
+function expire(job: Job) {
+  clearTimeout(job.expiry);
+  jobs.delete(job.task.id);
+  events.emit("update", {
+    userId: job.userId,
+    message: { type: "uploads.removed", id: job.task.id },
+  });
+  if (job.task.files.some((f) => f.error === "remoteFileUploadFailed"))
+    void discard(job).catch((error) => console.error("[uploads]", error));
 }
 async function discard(job: Job) {
   await rm(job.tempDir, { recursive: true, force: true });
