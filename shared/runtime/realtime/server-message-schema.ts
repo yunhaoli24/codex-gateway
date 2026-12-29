@@ -1,4 +1,4 @@
-import { uploadProgressSchema, uploadTaskSchema } from "../../upload-task";
+import { transferProgressSchema, transferTaskSchema } from "../../transfer-task";
 import { z } from "zod";
 import { modelProviderResultSchema } from "../../model-providers/protocol";
 import { threadEnvironmentSchema } from "../../environments";
@@ -425,10 +425,12 @@ export const realtimeServerMessageSchema: z.ZodType<RealtimeServerMessage> = z.d
         result: modelProviderResultSchema,
       })
       .strict(),
-    z.object({ type: z.literal("uploads.snapshot"), tasks: z.array(uploadTaskSchema) }).strict(),
-    uploadProgressSchema,
-    z.object({ type: z.literal("uploads.changed"), task: uploadTaskSchema }).strict(),
-    z.object({ type: z.literal("uploads.removed"), id: z.uuid() }).strict(),
+    z
+      .object({ type: z.literal("transfers.snapshot"), tasks: z.array(transferTaskSchema) })
+      .strict(),
+    transferProgressSchema,
+    z.object({ type: z.literal("transfers.changed"), task: transferTaskSchema }).strict(),
+    z.object({ type: z.literal("transfers.removed"), id: z.uuid() }).strict(),
     z
       .object({
         type: z.literal("thread.section.changed"),

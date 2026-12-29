@@ -5,11 +5,11 @@ import type { HostWithSecret } from "../infra/ssh/ssh-types";
 const lanes = new Map<string, Mutex>();
 // Share bandwidth, not credentials: even different Gateway and SSH accounts
 // targeting this endpoint must take turns. Each keeps its own authenticated client.
-export function uploadLane(host: HostWithSecret) {
+export function transferLane(host: HostWithSecret) {
   const resolved = resolveSshConfig(host);
   return JSON.stringify([resolved.hostName.toLowerCase(), host.port ?? resolved.port]);
 }
-export async function withUploadLane<T>(key: string, run: () => Promise<T>) {
+export async function withTransferLane<T>(key: string, run: () => Promise<T>) {
   const mutex = lanes.get(key) ?? new Mutex();
   lanes.set(key, mutex);
   try {

@@ -6,7 +6,7 @@ import { pipeline } from "node:stream/promises";
 import { createError, type H3Event } from "h3";
 import ensureError from "ensure-error";
 
-import { MAX_UPLOAD_FILES, UPLOAD_CHUNK_BYTES } from "~~/shared/upload-task";
+import { MAX_UPLOAD_FILES, UPLOAD_CHUNK_BYTES } from "~~/shared/transfer-task";
 const maxUploadFileMiB = Number(process.env.CODEX_GATEWAY_MAX_UPLOAD_FILE_MIB ?? 256);
 export const maxUploadFileBytes = maxUploadFileMiB * 1024 * 1024;
 if (

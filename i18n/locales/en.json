@@ -205,7 +205,13 @@
     "dropFilesTo": "Drop files into {path}",
     "selectUploadFiles": "Choose files",
     "uploadFileCountLimit": "Upload up to {limit} files at a time",
-    "fileUploadPhase": {
+    "downloading": "Downloading from host",
+    "archiving": "Creating ZIP",
+    "downloadReady": "Ready",
+    "saveLocally": "Save locally",
+    "downloadTooLarge": "Download exceeds 1 GiB",
+    "downloadCacheFull": "Download cache full. Retry later.",
+    "transferPhase": {
       "queued": "Waiting for host transfer slot",
       "uploading": "Uploading to Gateway",
       "retrying": "Connection lost, retrying",

@@ -1,4 +1,4 @@
-import { UPLOAD_CHUNK_BYTES, MAX_UPLOAD_FILES } from "~~/shared/upload-task";
+import { UPLOAD_CHUNK_BYTES, MAX_UPLOAD_FILES } from "~~/shared/transfer-task";
 import { gatewayUpload } from "@/utils/gateway-api";
 
 export async function uploadFiles(

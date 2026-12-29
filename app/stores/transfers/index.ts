@@ -1,7 +1,13 @@
+import { toast } from "@codex-gateway/ui/sonner";
+import { isDownload } from "~~/shared/transfer-task";
 import { defineStore } from "pinia";
 import { useSessionStorage } from "@vueuse/core";
 import { nanoid } from "nanoid";
-import { uploadTaskSchema, type UploadTask, type UploadProgress } from "~~/shared/upload-task";
+import {
+  transferTaskSchema,
+  type TransferTask,
+  type TransferProgress,
+} from "~~/shared/transfer-task";
 import { uploadFiles } from "./upload";
 import { gatewayApi } from "@/utils/gateway-api";
 import { captureSessionEpoch } from "@/utils/session-epoch";
@@ -9,8 +15,8 @@ import { useGatewayFileWorkspaceStore } from "@/stores/file-workspace";
 import { useAuthStore } from "@/stores/auth";
 import { useGatewayCatalogStore } from "@/stores/gateway-catalog";
 
-export type Transfer = Omit<UploadTask, "phase"> & {
-  phase: UploadTask["phase"] | "uploading";
+export type Transfer = Omit<TransferTask, "phase"> & {
+  phase: TransferTask["phase"] | "uploading";
   localError?: string;
 };
 export function active(task: Transfer) {
@@ -19,6 +25,43 @@ export function active(task: Transfer) {
 export const useTransfers = defineStore("transfers", () => {
   const tasks = ref<Record<string, Transfer>>({});
   const all = computed(() => Object.values(tasks.value).sort((a, b) => b.createdAt - a.createdAt));
+  const autoSave = new Set<string>();
+  const { $i18n } = useNuxtApp();
+  async function save(id: string) {
+    const current = captureSessionEpoch();
+    try {
+      const { path } = await gatewayApi<{ path: string }>(`/api/transfers/${id}/save`, {
+        method: "POST",
+      });
+      if (!current()) return;
+      const link = document.createElement("a");
+      link.href = path;
+      link.download = tasks.value[id]?.files[0]?.name ?? "download";
+      link.click();
+    } catch {
+      if (current()) toast.error($i18n.t("app.downloadFileFailed"));
+    }
+  }
+  function finishDownload(task: Transfer) {
+    if (active(task) || !autoSave.delete(task.id)) return;
+    if (task.phase === "complete") void save(task.id);
+    else toast.error($i18n.t(`app.${task.files[0]?.error ?? "downloadFileFailed"}`));
+  }
+  async function download(hostId: number, path: string, rootPath?: string) {
+    const current = captureSessionEpoch();
+    const task = transferTaskSchema.parse(
+      await gatewayApi<unknown>("/api/transfers/download", {
+        method: "POST",
+        query: { hostId, path, rootPath },
+      }),
+    );
+    if (!current()) return;
+    // WS completion can beat the response for small files. Only this tab
+    // records intent; snapshots in other tabs must never start a download.
+    autoSave.add(task.id);
+    tasks.value[task.id] ??= task;
+    finishDownload(tasks.value[task.id]!);
+  }
   const controllers = new Map<string, AbortController>();
   const auth = useAuthStore();
   // Only the tab that chose a file may insert it into a draft. Keep pending IDs, not file data.
@@ -27,24 +70,27 @@ export const useTransfers = defineStore("transfers", () => {
     [],
   );
   function remove(id: string) {
+    autoSave.delete(id);
     delete tasks.value[id];
     pending.value = pending.value.filter((key) => key !== id);
   }
   function reset() {
     for (const controller of controllers.values()) controller.abort();
     controllers.clear();
+    autoSave.clear();
     tasks.value = {};
     pending.value = [];
   }
-  function progress({ id, loaded, speed }: UploadProgress) {
+  function progress({ id, loaded, speed }: TransferProgress) {
     const task = tasks.value[id];
     if (!task || task.phase !== "saving") return;
     if (loaded !== undefined) task.loaded = loaded;
     if (speed !== undefined) task.speed = speed;
   }
-  function update(task: UploadTask) {
+  function update(task: TransferTask) {
     const prior = tasks.value[task.id];
     tasks.value[task.id] = task;
+    if (isDownload(task)) finishDownload(task);
     if (task.kind !== "workspace" || active(task) || !prior || !active(prior)) return;
     const workspace = useGatewayFileWorkspaceStore();
     const { hostId, scope, destination } = task;
@@ -60,7 +106,7 @@ export const useTransfers = defineStore("transfers", () => {
       .then(() => workspace.loadDirectory(hostId, scope, destination, true))
       .catch(() => {});
   }
-  function restore(snapshot: UploadTask[]) {
+  function restore(snapshot: TransferTask[]) {
     const ids = new Set(snapshot.map((task) => task.id));
     for (const id of Object.keys(tasks.value)) if (!controllers.has(id) && !ids.has(id)) remove(id);
     pending.value = pending.value.filter((id) => ids.has(id) || controllers.has(id));
@@ -69,10 +115,13 @@ export const useTransfers = defineStore("transfers", () => {
   async function retry(id: string) {
     const current = captureSessionEpoch();
     const prior = tasks.value[id];
-    const task = uploadTaskSchema.parse(
-      await gatewayApi<unknown>(`/api/uploads/${id}/retry`, { method: "POST" }),
+    const task = transferTaskSchema.parse(
+      await gatewayApi<unknown>(`/api/transfers/${id}/retry`, { method: "POST" }),
     );
-    if (current() && tasks.value[id] === prior) update(task);
+    if (!current()) return;
+    if (isDownload(task)) autoSave.add(id);
+    if (tasks.value[id] === prior) update(task);
+    else if (tasks.value[id]) finishDownload(tasks.value[id]);
   }
   async function start(
     hostId: number,
@@ -110,7 +159,7 @@ export const useTransfers = defineStore("transfers", () => {
     const local = tasks.value[id];
     const query = new URLSearchParams({ hostId: String(hostId), scope, ...folder });
     try {
-      const result = uploadTaskSchema.parse(
+      const result = transferTaskSchema.parse(
         await uploadFiles(
           id,
           folder ? "/api/remote/uploads?" : "/api/uploads?",
@@ -137,5 +186,5 @@ export const useTransfers = defineStore("transfers", () => {
       controllers.delete(id);
     }
   }
-  return { all, progress, update, restore, remove, reset, start, retry, pending };
+  return { download, save, all, progress, update, restore, remove, reset, start, retry, pending };
 });

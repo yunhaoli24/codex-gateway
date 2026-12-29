@@ -1,7 +1,7 @@
 import { batchIdSchema } from "../../utils/gateway/http/validation/uploads";
 import { posix } from "node:path";
 import { z } from "zod";
-import { acceptUpload } from "../../utils/gateway/uploads/accept";
+import { acceptUpload } from "../../utils/gateway/transfers/accept";
 import { createError, getValidatedQuery } from "h3";
 import { defineGatewayEventHandler } from "../../utils/gateway/http/errors";
 import { requireRecord } from "../../utils/gateway/http/validation/common";

@@ -9,7 +9,7 @@ export interface SftpUploadProgress {
   totalBytes: number;
 }
 
-interface UploadMonitor {
+export interface UploadMonitor {
   signal: AbortSignal;
   phase(name: string): void;
   track(readAcknowledgedBytes: () => number): void;
@@ -22,6 +22,7 @@ export async function withSftpUploadProgress(
   upload: (monitor: UploadMonitor) => Promise<void>,
   onProgress?: (progress: SftpUploadProgress) => void,
   reportIntervalMs = PROGRESS_LOG_INTERVAL_MS,
+  direction: "download" | "upload" = "upload",
 ) {
   const controller = new AbortController();
   const idle = Promise.withResolvers<never>();
@@ -49,7 +50,7 @@ export async function withSftpUploadProgress(
       lastProgressAt = Date.now();
     }
     if (Date.now() - lastLogAt >= PROGRESS_LOG_INTERVAL_MS) {
-      gatewayLog("info", "gateway-ssh", "SFTP upload progress", details());
+      gatewayLog("info", "gateway-ssh", `SFTP ${direction} progress`, details());
       lastLogAt = Date.now();
     }
     if (Date.now() - lastReportAt >= reportIntervalMs) {
@@ -58,9 +59,9 @@ export async function withSftpUploadProgress(
     }
     if (Date.now() - lastProgressAt >= UPLOAD_IDLE_TIMEOUT_MS) {
       const error = new Error(
-        `SFTP upload timed out in ${phase} after 120s without progress (${bytes}/${totalBytes} bytes)`,
+        `SFTP ${direction} timed out in ${phase} after 120s without progress (${bytes}/${totalBytes} bytes)`,
       );
-      gatewayLog("warn", "gateway-ssh", "SFTP upload stalled", details());
+      gatewayLog("warn", "gateway-ssh", `SFTP ${direction} stalled`, details());
       // Settle with the retryable timeout before pipeline emits its generic AbortError. Abort plus
       // the checks after each await prevent a late callback from starting writes in a retired attempt.
       idle.reject(error);
@@ -85,7 +86,7 @@ export async function withSftpUploadProgress(
           readBytes = readAcknowledgedBytes;
           bytes = readBytes();
           lastProgressAt = Date.now();
-          gatewayLog("info", "gateway-ssh", "SFTP upload offset", details());
+          gatewayLog("info", "gateway-ssh", `SFTP ${direction} offset`, details());
           onProgress?.(details());
         },
       }),

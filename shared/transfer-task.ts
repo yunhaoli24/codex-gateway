@@ -1,11 +1,11 @@
 import { z } from "zod";
 
-export const uploadTaskSchema = z.object({
+export const transferTaskSchema = z.object({
   id: z.uuid(),
   hostId: z.number(),
   hostName: z.string(),
   scope: z.string(),
-  kind: z.enum(["workspace", "attachment"]),
+  kind: z.enum(["workspace", "attachment", "download", "archive"]),
   destination: z.string(),
   phase: z.enum(["queued", "saving", "retrying", "complete", "failed"]),
   loaded: z.number(),
@@ -20,19 +20,31 @@ export const uploadTaskSchema = z.object({
       mimeType: z.string().nullable(),
       isImage: z.boolean(),
       status: z.enum(["pending", "success", "error"]),
-      error: z.enum(["remoteFileAlreadyExists", "remoteFileUploadFailed"]).nullable(),
+      error: z
+        .enum([
+          "remoteFileAlreadyExists",
+          "remoteFileUploadFailed",
+          "downloadFileFailed",
+          "downloadFolderZipFailed",
+          "downloadTooLarge",
+          "downloadCacheFull",
+        ])
+        .nullable(),
     }),
   ),
 });
-export type UploadTask = z.infer<typeof uploadTaskSchema>;
+export type TransferTask = z.infer<typeof transferTaskSchema>;
 export const UPLOAD_CHUNK_BYTES = 8 * 1024 * 1024;
 export const MAX_UPLOAD_FILES = 8;
-export const uploadProgressSchema = z
+export const transferProgressSchema = z
   .object({
-    type: z.literal("uploads.progress"),
+    type: z.literal("transfers.progress"),
     id: z.uuid(),
     loaded: z.number().optional(),
     speed: z.number().optional(),
   })
   .strict();
-export type UploadProgress = z.infer<typeof uploadProgressSchema>;
+export type TransferProgress = z.infer<typeof transferProgressSchema>;
+export function isDownload(task: Pick<TransferTask, "kind">) {
+  return task.kind === "download" || task.kind === "archive";
+}

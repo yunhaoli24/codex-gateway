@@ -21,6 +21,7 @@ export async function openWorkspaceZip(
   treeRoot: string,
   path: string,
   signal: AbortSignal,
+  report: (bytes: number, total: number) => void,
 ) {
   const resolveDirectory = (input: string) =>
     realPathFor(sftp, input).catch((error: unknown) => {
@@ -62,10 +63,19 @@ export async function openWorkspaceZip(
   }
 
   await visit(folder, zipPathPart(posix.basename(path) || "folder"));
-  return Readable.from(zipEntries(sftp, entries, signal), { objectMode: false });
+  report(0, totalBytes);
+  return Readable.from(
+    zipEntries(sftp, entries, signal, (bytes) => report(bytes, totalBytes)),
+    { objectMode: false },
+  );
 }
 
-async function* zipEntries(sftp: SFTPWrapper, entries: ZipEntry[], signal: AbortSignal) {
+async function* zipEntries(
+  sftp: SFTPWrapper,
+  entries: ZipEntry[],
+  signal: AbortSignal,
+  progress: (bytes: number) => void,
+) {
   const output: Uint8Array[] = [];
   const zip = new Zip((error, chunk) => {
     if (error) throw error;
@@ -87,6 +97,7 @@ async function* zipEntries(sftp: SFTPWrapper, entries: ZipEntry[], signal: Abort
         for await (const chunk of file as AsyncIterable<Uint8Array>) {
           bytes += chunk.length;
           if (bytes > MAX_ZIP_INPUT_BYTES) throw zipTooLarge();
+          progress(bytes);
           member.push(chunk);
           yield* output.splice(0);
         }
