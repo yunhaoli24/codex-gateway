@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ArrowDownToLineIcon, ArrowUpFromLineIcon } from "@lucide/vue";
+import { standaloneShare } from "@/stores/transfers/share-file";
+import { ShareIcon, ArrowDownToLineIcon, ArrowUpFromLineIcon } from "@lucide/vue";
 import { isDownload } from "~~/shared/transfer-task";
 import { Progress } from "@codex-gateway/ui/progress";
 import { Button } from "@codex-gateway/ui/button";
@@ -12,6 +13,7 @@ const transfers = useTransfers();
 const downloading = computed(() => isDownload(props.state));
 const label = computed(() => {
   const { phase, kind } = props.state;
+  if (transfers.preparing.has(props.state.id)) return t("app.preparingShare");
   if (phase === "failed")
     return t(downloading.value ? "app.downloadFileFailed" : "app.remoteFileUploadFailed");
   if (downloading.value && phase === "complete") return t("app.downloadReady");
@@ -86,8 +88,13 @@ async function retry() {
     <Button
       v-if="downloading && state.phase === 'complete'"
       size="sm"
-      @click="transfers.save(state.id)"
-      ><ArrowDownToLineIcon class="size-4" />{{ t("app.saveLocally") }}</Button
+      :disabled="transfers.preparing.has(state.id)"
+      @click="transfers.save(state)"
+      ><component :is="standaloneShare ? ShareIcon : ArrowDownToLineIcon" class="size-4" />{{
+        standaloneShare
+          ? t(transfers.shareReady(state.id) ? "app.shareFile" : "app.prepareShare")
+          : t("app.saveLocally")
+      }}</Button
     >
   </section>
 </template>

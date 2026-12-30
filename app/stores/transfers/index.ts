@@ -1,3 +1,4 @@
+import { useDownloadSave } from "./download";
 import { toast } from "@codex-gateway/ui/sonner";
 import { isDownload } from "~~/shared/transfer-task";
 import { defineStore } from "pinia";
@@ -27,24 +28,10 @@ export const useTransfers = defineStore("transfers", () => {
   const all = computed(() => Object.values(tasks.value).sort((a, b) => b.createdAt - a.createdAt));
   const autoSave = new Set<string>();
   const { $i18n } = useNuxtApp();
-  async function save(id: string) {
-    const current = captureSessionEpoch();
-    try {
-      const { path } = await gatewayApi<{ path: string }>(`/api/transfers/${id}/save`, {
-        method: "POST",
-      });
-      if (!current()) return;
-      const link = document.createElement("a");
-      link.href = path;
-      link.download = tasks.value[id]?.files[0]?.name ?? "download";
-      link.click();
-    } catch {
-      if (current()) toast.error($i18n.t("app.downloadFileFailed"));
-    }
-  }
+  const downloads = useDownloadSave();
   function finishDownload(task: Transfer) {
     if (active(task) || !autoSave.delete(task.id)) return;
-    if (task.phase === "complete") void save(task.id);
+    if (task.phase === "complete") void downloads.save(task);
     else toast.error($i18n.t(`app.${task.files[0]?.error ?? "downloadFileFailed"}`));
   }
   async function download(hostId: number, path: string, rootPath?: string) {
@@ -70,6 +57,7 @@ export const useTransfers = defineStore("transfers", () => {
     [],
   );
   function remove(id: string) {
+    downloads.release(id);
     autoSave.delete(id);
     delete tasks.value[id];
     pending.value = pending.value.filter((key) => key !== id);
@@ -77,6 +65,7 @@ export const useTransfers = defineStore("transfers", () => {
   function reset() {
     for (const controller of controllers.values()) controller.abort();
     controllers.clear();
+    downloads.reset();
     autoSave.clear();
     tasks.value = {};
     pending.value = [];
@@ -186,5 +175,19 @@ export const useTransfers = defineStore("transfers", () => {
       controllers.delete(id);
     }
   }
-  return { download, save, all, progress, update, restore, remove, reset, start, retry, pending };
+  return {
+    download,
+    save: downloads.save,
+    shareReady: (id: string) => downloads.ready.has(id),
+    preparing: downloads.preparing,
+    all,
+    progress,
+    update,
+    restore,
+    remove,
+    reset,
+    start,
+    retry,
+    pending,
+  };
 });
